@@ -33,6 +33,12 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
+          themes={['light', 'dark', 'dracula']}
+          value={{
+            light: 'light',
+            dark: 'dark',
+            dracula: 'dracula',
+          }}
         >
           {children}
         </ThemeProvider>
