@@ -22,7 +22,8 @@ export function ThemeSwitcher() {
     setMounted(true);
   }, []);
 
-  const isDarkLike = resolvedTheme === 'dark' || resolvedTheme === 'dracula';
+  const isDarkLike =
+    resolvedTheme === 'dark' || resolvedTheme === 'dracula' || resolvedTheme === 'glass';
 
   if (!mounted) {
     return (
@@ -56,6 +57,7 @@ export function ThemeSwitcher() {
           <DropdownMenuRadioItem value="dracula">
             Dracula
           </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="glass">Glass</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="system">System</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>

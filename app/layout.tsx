@@ -33,11 +33,12 @@ export default function RootLayout({
           defaultTheme="system"
           enableSystem
           disableTransitionOnChange
-          themes={['light', 'dark', 'dracula']}
+          themes={['light', 'dark', 'dracula', 'glass']}
           value={{
             light: 'light',
             dark: 'dark',
             dracula: 'dracula',
+            glass: 'glass',
           }}
         >
           {children}
