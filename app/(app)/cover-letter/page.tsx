@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { api } from '@/services/api';
 import { useState } from 'react';
 
 export default function CoverLetterGenerator() {
@@ -30,50 +31,61 @@ export default function CoverLetterGenerator() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const generateLetter = (e: React.FormEvent) => {
+  const generateLetter = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    try {
+      const customInstructions = [
+        formData.tone ? `Tone: ${formData.tone}` : undefined,
+        formData.yearsExperience
+          ? `Years of experience: ${formData.yearsExperience}`
+          : undefined,
+        formData.keyAchievement
+          ? `Key achievement: ${formData.keyAchievement}`
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(' | ');
 
-    // Very basic deterministic template logic (no AI yet)
-    const greeting = 'Dear Hiring Manager,';
+      const payload = {
+        jobTitle: formData.jobTitle,
+        companyName: formData.company,
+        jobDescription: formData.jobDescription,
+        resumeData: {
+          name: formData.name || undefined,
+          skills: [],
+          experience: [],
+          education: [],
+        },
+        customInstructions: customInstructions || undefined,
+      };
 
-    const opener = `I am excited to apply for the **${formData.jobTitle}** position at **${formData.company}**.`;
-    const jobContext = formData.jobDescription
-      ? `After reviewing the role details, I am particularly interested in ${formData.jobDescription.trim()}.`
-      : '';
+      const data = await api<{
+        letter?: string;
+        coverLetter?: string;
+        data?: { letter?: string; coverLetter?: string };
+      }>('cover-letters', {
+        method: 'POST',
+        body: payload,
+      });
 
-    let bodyStart = '';
-    if (formData.tone === 'confident') bodyStart = 'I bring ';
-    else if (formData.tone === 'warm')
-      bodyStart = 'I would love to contribute with ';
-    else bodyStart = 'With ';
+      const nextLetter =
+        data.coverLetter ||
+        data.letter ||
+        data.data?.coverLetter ||
+        data.data?.letter;
 
-    const body = `${bodyStart}${
-      formData.yearsExperience
-    } years of relevant experience, I have consistently delivered value — most notably ${
-      formData.keyAchievement || 'through strong problem-solving and execution'
-    }.
+      if (!nextLetter) {
+        throw new Error('No cover letter returned');
+      }
 
-I am particularly drawn to ${
-      formData.company
-    } because of its commitment to innovation / user-focused products / meaningful impact (feel free to personalize this sentence).`;
-
-    const closing = `I would welcome the opportunity to discuss how my background aligns with your team's goals.
-
-Thank you for your time and consideration.
-
-Best regards,  
-**${formData.name || 'Your Name'}**`;
-
-    const fullLetter = `${greeting}\n\n${opener}${
-      jobContext ? `\n\n${jobContext}` : ''
-    }\n\n${body}\n\n${closing}`;
-
-    // Fake small delay to feel "generating"
-    setTimeout(() => {
-      setLetter(fullLetter);
+      setLetter(nextLetter);
+    } catch (error) {
+      console.error(error);
+      alert('Failed to generate cover letter. Please try again.');
+    } finally {
       setLoading(false);
-    }, 600);
+    }
   };
 
   const copyToClipboard = () => {
@@ -148,6 +160,7 @@ Best regards,
                     rows={4}
                     className="flex min-h-[96px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                     placeholder="Paste or summarize the job description here"
+                    required
                   />
                 </div>
 
