@@ -63,17 +63,19 @@ export default function CoverLetterGenerator() {
       const data = await api<{
         letter?: string;
         coverLetter?: string;
-        data?: { letter?: string; coverLetter?: string };
+        content?: string;
+        data?: { letter?: string; coverLetter?: string; content?: string };
       }>('cover-letters', {
         method: 'POST',
         body: payload,
       });
-
+      console.log('data', data);
       const nextLetter =
         data.coverLetter ||
         data.letter ||
-        data.data?.coverLetter ||
-        data.data?.letter;
+        data.data?.content ||
+        data.data?.letter ||
+        data?.content;
 
       if (!nextLetter) {
         throw new Error('No cover letter returned');
