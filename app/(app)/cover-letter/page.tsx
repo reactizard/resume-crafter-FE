@@ -8,6 +8,16 @@ import { Label } from '@/components/ui/label';
 import { api } from '@/services/api';
 import { useState } from 'react';
 
+const Tone = {
+  professional: 'Professional',
+  confident: 'Confident & Modern',
+  warm: 'Warm & Approachable',
+  concise: 'Concise & Direct',
+  friendly: 'Friendly & Approachable',
+  formal: 'Formal & Professional',
+  creative: 'Creative & Engaging'
+}
+
 export default function CoverLetterGenerator() {
   const [formData, setFormData] = useState({
     name: '',
@@ -16,7 +26,7 @@ export default function CoverLetterGenerator() {
     jobDescription: '',
     yearsExperience: '2–4',
     keyAchievement: '',
-    tone: 'professional' as 'professional' | 'confident' | 'warm',
+    tone: Tone.professional,
   });
 
   const [letter, setLetter] = useState('');
@@ -202,9 +212,13 @@ export default function CoverLetterGenerator() {
                     onChange={handleChange}
                     className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <option value="professional">Professional</option>
-                    <option value="confident">Confident & Modern</option>
-                    <option value="warm">Warm & Approachable</option>
+                    {(Object.entries(Tone) as Array<
+                      [keyof typeof Tone, string]
+                    >).map(([toneKey, toneLabel]) => (
+                      <option key={toneKey} value={toneKey}>
+                        {toneLabel}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
