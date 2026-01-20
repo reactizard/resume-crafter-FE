@@ -2,12 +2,14 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ButtonGroup } from '@/components/ui/button-group';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
-import { Copy } from 'lucide-react';
+import { ChevronDownIcon, Copy, Download, Files, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from "sonner";
 
@@ -269,6 +271,33 @@ export default function CoverLetterGenerator() {
                 </p>
               )}
             </CardContent>
+            <CardFooter className="flex justify-end">
+              <ButtonGroup>
+                <Button variant={letter ? 'default' : 'outline'}>
+                  <Download />
+                  Download
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      <ChevronDownIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="[--radius:1rem]">
+                    <DropdownMenuGroup>
+                      <DropdownMenuItem>
+                        <Files />
+                        PDF
+                      </DropdownMenuItem>
+                      <DropdownMenuItem>
+                        <FileSpreadsheet />
+                        DOCX
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </ButtonGroup>
+            </CardFooter>
           </Card>
         </div>
       </div>
