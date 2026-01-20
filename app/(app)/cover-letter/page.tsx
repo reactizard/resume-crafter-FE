@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
-import { ChevronDownIcon, Copy, Download, Files, FileSpreadsheet } from 'lucide-react';
+import { ChevronDownIcon, Copy, Download, Files, FileSpreadsheet, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from "sonner";
 
@@ -239,22 +239,39 @@ export default function CoverLetterGenerator() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Generated Letter</CardTitle>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={copyToClipboard}
-                    aria-label="Copy to clipboard"
-                  >
-                    <Copy />
-                    <span className="sr-only">Copy to clipboard</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Copy to clipboard
-                </TooltipContent>
-              </Tooltip>
+              <ButtonGroup>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={copyToClipboard}
+                      aria-label="Copy to clipboard">
+                      <Pencil />
+                      <span className="sr-only">Edit</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Edit the letter
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={copyToClipboard}
+                      aria-label="Copy to clipboard"
+                    >
+                      <Copy />
+                      <span className="sr-only">Copy to clipboard</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Copy to clipboard
+                  </TooltipContent>
+                </Tooltip>
+              </ButtonGroup>
             </CardHeader>
             <CardContent className="space-y-4">
               {letter ? (
@@ -272,6 +289,7 @@ export default function CoverLetterGenerator() {
               )}
             </CardContent>
             <CardFooter className="flex justify-end">
+
               <ButtonGroup>
                 <Button variant={letter ? 'default' : 'outline'}>
                   <Download />
