@@ -38,14 +38,12 @@ export function ThemeSwitcher() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon">
           <Sun
-            className={`h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all ${
-              isDarkLike ? '-rotate-90 scale-0' : ''
-            }`}
+            className={`h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all ${isDarkLike ? '-rotate-90 scale-0' : ''
+              }`}
           />
           <Moon
-            className={`absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all ${
-              isDarkLike ? 'rotate-0 scale-100' : ''
-            }`}
+            className={`absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all ${isDarkLike ? 'rotate-0 scale-100' : ''
+              }`}
           />
           <span className="sr-only">Toggle theme</span>
         </Button>

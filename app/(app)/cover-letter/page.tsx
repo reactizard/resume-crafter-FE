@@ -5,8 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { api } from '@/services/api';
+import { Copy } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from "sonner";
 
 const Tone = {
   professional: 'Professional',
@@ -101,8 +104,9 @@ export default function CoverLetterGenerator() {
   };
 
   const copyToClipboard = () => {
+
     navigator.clipboard.writeText(letter);
-    alert('Copied to clipboard!');
+    toast.success('Copied to clipboard!');
   };
 
   return (
@@ -231,8 +235,24 @@ export default function CoverLetterGenerator() {
 
           {/* Preview */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Generated Letter</CardTitle>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={copyToClipboard}
+                    aria-label="Copy to clipboard"
+                  >
+                    <Copy />
+                    <span className="sr-only">Copy to clipboard</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Copy to clipboard
+                </TooltipContent>
+              </Tooltip>
             </CardHeader>
             <CardContent className="space-y-4">
               {letter ? (
@@ -240,9 +260,7 @@ export default function CoverLetterGenerator() {
                   <div className="whitespace-pre-wrap text-sm text-foreground">
                     {letter}
                   </div>
-                  <Button variant="outline" onClick={copyToClipboard}>
-                    Copy to clipboard
-                  </Button>
+
                 </div>
               ) : (
                 <p className="text-sm italic text-muted-foreground">
