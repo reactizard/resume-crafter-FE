@@ -1,46 +1,75 @@
 // app/cover-letter/page.tsx
-'use client';
+"use client";
 
-import { Button } from '@/components/ui/button';
-import { ButtonGroup } from '@/components/ui/button-group';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { api } from '@/services/api';
-import { ChevronDownIcon, Copy, Download, Files, FileSpreadsheet, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { api } from "@/services/api";
+import {
+  ChevronDownIcon,
+  Copy,
+  Download,
+  Files,
+  FileSpreadsheet,
+  Pencil,
+  Save,
+  X,
+} from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 const Tone = {
-  professional: 'Professional',
-  confident: 'Confident & Modern',
-  warm: 'Warm & Approachable',
-  concise: 'Concise & Direct',
-  friendly: 'Friendly & Approachable',
-  formal: 'Formal & Professional',
-  creative: 'Creative & Engaging'
-}
+  professional: "Professional",
+  confident: "Confident & Modern",
+  warm: "Warm & Approachable",
+  concise: "Concise & Direct",
+  friendly: "Friendly & Approachable",
+  formal: "Formal & Professional",
+  creative: "Creative & Engaging",
+};
 
 export default function CoverLetterGenerator() {
   const [formData, setFormData] = useState({
-    name: '',
-    jobTitle: '',
-    company: '',
-    jobDescription: '',
-    yearsExperience: '2–4',
-    keyAchievement: '',
+    name: "",
+    jobTitle: "",
+    company: "",
+    jobDescription: "",
+    yearsExperience: "2–4",
+    keyAchievement: "",
     tone: Tone.professional,
   });
 
-  const [letter, setLetter] = useState('');
+  const [letter, setLetter] = useState("");
+  const [editedLetter, setEditedLetter] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    >,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -60,7 +89,7 @@ export default function CoverLetterGenerator() {
           : undefined,
       ]
         .filter(Boolean)
-        .join(' | ');
+        .join(" | ");
 
       const payload = {
         jobTitle: formData.jobTitle,
@@ -80,11 +109,11 @@ export default function CoverLetterGenerator() {
         coverLetter?: string;
         content?: string;
         data?: { letter?: string; coverLetter?: string; content?: string };
-      }>('cover-letters', {
-        method: 'POST',
+      }>("cover-letters", {
+        method: "POST",
         body: payload,
       });
-      console.log('data', data);
+      console.log("data", data);
       const nextLetter =
         data.coverLetter ||
         data.letter ||
@@ -93,32 +122,47 @@ export default function CoverLetterGenerator() {
         data?.content;
 
       if (!nextLetter) {
-        throw new Error('No cover letter returned');
+        throw new Error("No cover letter returned");
       }
 
       setLetter(nextLetter);
     } catch (error) {
       console.error(error);
-      alert('Failed to generate cover letter. Please try again.');
+      alert("Failed to generate cover letter. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
   const copyToClipboard = () => {
-
     navigator.clipboard.writeText(letter);
-    toast.success('Copied to clipboard!');
+    toast.success("Copied to clipboard!");
+  };
+
+  const handleEdit = () => {
+    setEditedLetter(letter);
+    setIsEditMode(true);
+  };
+
+  const handleSave = () => {
+    setLetter(editedLetter);
+    setIsEditMode(false);
+    toast.success("Cover letter saved!");
+  };
+
+  const handleCancel = () => {
+    setIsEditMode(false);
+    setEditedLetter("");
   };
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-2 text-3xl font-bold text-foreground">
-          Cover Letter Generator
+        <h1 className="mb-2 text-2xl font-bold text-foreground">
+          Smart Cover Letter Generator
         </h1>
         <p className="mb-8 text-muted-foreground">
-          Minimal version — great starting point for Resume Crafter
+          Turn any job description into a personalized cover letter in seconds.
         </p>
 
         <div className="grid gap-8 md:grid-cols-2">
@@ -218,9 +262,9 @@ export default function CoverLetterGenerator() {
                     onChange={handleChange}
                     className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    {(Object.entries(Tone) as Array<
-                      [keyof typeof Tone, string]
-                    >).map(([toneKey, toneLabel]) => (
+                    {(
+                      Object.entries(Tone) as Array<[keyof typeof Tone, string]>
+                    ).map(([toneKey, toneLabel]) => (
                       <option key={toneKey} value={toneKey}>
                         {toneLabel}
                       </option>
@@ -229,94 +273,156 @@ export default function CoverLetterGenerator() {
                 </div>
 
                 <Button type="submit" disabled={loading} className="w-full">
-                  {loading ? 'Generating...' : 'Generate Cover Letter'}
+                  {loading ? "Generating..." : "Generate Cover Letter"}
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           {/* Preview */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle>Generated Letter</CardTitle>
-              <ButtonGroup>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={copyToClipboard}
-                      aria-label="Copy to clipboard">
-                      <Pencil />
-                      <span className="sr-only">Edit</span>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Edit the letter
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={copyToClipboard}
-                      aria-label="Copy to clipboard"
-                    >
-                      <Copy />
-                      <span className="sr-only">Copy to clipboard</span>
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    Copy to clipboard
-                  </TooltipContent>
-                </Tooltip>
-              </ButtonGroup>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {letter ? (
-                <div className="space-y-4">
-                  <div className="whitespace-pre-wrap text-sm text-foreground">
-                    {letter}
-                  </div>
-
-                </div>
-              ) : (
-                <p className="text-sm italic text-muted-foreground">
-                  Fill in the form and click Generate to create your cover
-                  letter.
-                </p>
+          <div className="relative h-full perspective-[1000px]">
+            <div
+              className={cn(
+                "relative h-full transition-transform duration-500 transform-3d",
+                isEditMode ? "transform-[rotateY(180deg)]" : "",
               )}
-            </CardContent>
-            <CardFooter className="flex justify-end">
+            >
+              {/* Preview Face */}
+              <div className="absolute inset-0 backface-hidden">
+                <Card className="h-full flex flex-col">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle>Generated Letter</CardTitle>
+                    <ButtonGroup>
+                      {letter && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Button
+                              variant="secondary"
+                              size="icon"
+                              onClick={handleEdit}
+                              aria-label="Edit letter"
+                            >
+                              <Pencil />
+                              <span className="sr-only">Edit</span>
+                            </Button>
+                          </TooltipTrigger>
+                          <TooltipContent>Edit the letter</TooltipContent>
+                        </Tooltip>
+                      )}
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={copyToClipboard}
+                            aria-label="Copy to clipboard"
+                            disabled={!letter}
+                          >
+                            <Copy />
+                            <span className="sr-only">Copy to clipboard</span>
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Copy to clipboard</TooltipContent>
+                      </Tooltip>
+                    </ButtonGroup>
+                  </CardHeader>
+                  <CardContent className="flex-1 overflow-y-auto space-y-4">
+                    {letter ? (
+                      <div className="space-y-4">
+                        <div className="whitespace-pre-wrap rounded-lg bg-muted/30 p-4 text-sm leading-relaxed font-normal border">
+                          {letter}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm italic text-muted-foreground">
+                        Fill in the form and click Generate to create your cover
+                        letter.
+                      </p>
+                    )}
+                  </CardContent>
+                  <CardFooter className="flex justify-end">
+                    <ButtonGroup>
+                      <Button
+                        variant={letter ? "default" : "outline"}
+                        disabled={!letter}
+                      >
+                        <Download />
+                        Download
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" disabled={!letter}>
+                            <ChevronDownIcon />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="end"
+                          className="[--radius:1rem]"
+                        >
+                          <DropdownMenuGroup>
+                            <DropdownMenuItem>
+                              <Files />
+                              PDF
+                            </DropdownMenuItem>
+                            <DropdownMenuItem>
+                              <FileSpreadsheet />
+                              DOCX
+                            </DropdownMenuItem>
+                          </DropdownMenuGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </ButtonGroup>
+                  </CardFooter>
+                </Card>
+              </div>
 
-              <ButtonGroup>
-                <Button variant={letter ? 'default' : 'outline'}>
-                  <Download />
-                  Download
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline">
-                      <ChevronDownIcon />
+              {/* Edit Face */}
+              <div className="absolute inset-0 backface-hidden transform-[rotateY(180deg)]">
+                <Card className="h-full flex flex-col">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <CardTitle>Edit Letter</CardTitle>
+                    <ButtonGroup>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleCancel}
+                            aria-label="Cancel"
+                          >
+                            <X />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Cancel</TooltipContent>
+                      </Tooltip>
+                    </ButtonGroup>
+                  </CardHeader>
+                  <CardContent className="flex-1 flex flex-col">
+                    <Textarea
+                      value={editedLetter}
+                      onChange={(e) => setEditedLetter(e.target.value)}
+                      className={cn(
+                        "flex-1 resize-none text-sm leading-relaxed font-normal bg-muted/20",
+                      )}
+                      placeholder="Edit your cover letter here..."
+                    />
+                  </CardContent>
+                  <CardFooter className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={handleCancel}>
+                      Cancel
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="[--radius:1rem]">
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem>
-                        <Files />
-                        PDF
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <FileSpreadsheet />
-                        DOCX
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </ButtonGroup>
-            </CardFooter>
-          </Card>
+                    <Button
+                      onClick={handleSave}
+                      disabled={editedLetter === letter}
+                    >
+                      <Save />
+                      Save
+                    </Button>
+                  </CardFooter>
+                </Card>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
