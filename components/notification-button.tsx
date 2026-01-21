@@ -1,7 +1,7 @@
-'use client';
+"use client"
 
-import { Bell } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Bell } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 export function NotificationButton() {
   return (
@@ -10,5 +10,5 @@ export function NotificationButton() {
       <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-red-500" />
       <span className="sr-only">Notifications</span>
     </Button>
-  );
+  )
 }

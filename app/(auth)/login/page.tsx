@@ -1,6 +1,6 @@
-'use client';
+"use client"
 
-import { Button } from '@/components/ui/button';
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
@@ -8,28 +8,28 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { authService } from '@/services/auth.service';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+} from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { authService } from "@/services/auth.service"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const router = useRouter()
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const user = await authService.login({ email, password });
+    e.preventDefault()
+    const user = await authService.login({ email, password })
 
     if (user) {
-      router.push('/dashboard');
+      router.push("/dashboard")
     }
-  };
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div className="bg-background flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">Welcome back</CardTitle>
@@ -63,18 +63,11 @@ export default function LoginPage() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">
-            <Button
-              type="submit"
-              variant={'outline'}
-              className="w-full cursor-pointer"
-            >
+            <Button type="submit" variant={"outline"} className="w-full cursor-pointer">
               Sign in
             </Button>
-            <div className="text-sm text-center text-muted-foreground">
-              <a
-                href="#"
-                className="underline underline-offset-4 hover:text-primary"
-              >
+            <div className="text-muted-foreground text-center text-sm">
+              <a href="#" className="hover:text-primary underline underline-offset-4">
                 Forgot password?
               </a>
             </div>
@@ -82,5 +75,5 @@ export default function LoginPage() {
         </form>
       </Card>
     </div>
-  );
+  )
 }

@@ -1,32 +1,22 @@
 // app/cover-letter/page.tsx
-"use client";
+"use client"
 
-import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { api } from "@/services/api";
+} from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
+import { api } from "@/services/api"
 import {
   ChevronDownIcon,
   Copy,
@@ -36,9 +26,9 @@ import {
   Pencil,
   Save,
   X,
-} from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+} from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
 
 const Tone = {
   professional: "Professional",
@@ -48,7 +38,7 @@ const Tone = {
   friendly: "Friendly & Approachable",
   formal: "Formal & Professional",
   creative: "Creative & Engaging",
-};
+}
 
 export default function CoverLetterGenerator() {
   const [formData, setFormData] = useState({
@@ -59,37 +49,31 @@ export default function CoverLetterGenerator() {
     yearsExperience: "2–4",
     keyAchievement: "",
     tone: Tone.professional,
-  });
+  })
 
-  const [letter, setLetter] = useState("");
-  const [editedLetter, setEditedLetter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [letter, setLetter] = useState("")
+  const [editedLetter, setEditedLetter] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [isEditMode, setIsEditMode] = useState(false)
 
   const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >,
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+    const { name, value } = e.target
+    setFormData((prev) => ({ ...prev, [name]: value }))
+  }
 
   const generateLetter = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
+    e.preventDefault()
+    setLoading(true)
     try {
       const customInstructions = [
         formData.tone ? `Tone: ${formData.tone}` : undefined,
-        formData.yearsExperience
-          ? `Years of experience: ${formData.yearsExperience}`
-          : undefined,
-        formData.keyAchievement
-          ? `Key achievement: ${formData.keyAchievement}`
-          : undefined,
+        formData.yearsExperience ? `Years of experience: ${formData.yearsExperience}` : undefined,
+        formData.keyAchievement ? `Key achievement: ${formData.keyAchievement}` : undefined,
       ]
         .filter(Boolean)
-        .join(" | ");
+        .join(" | ")
 
       const payload = {
         jobTitle: formData.jobTitle,
@@ -102,66 +86,60 @@ export default function CoverLetterGenerator() {
           education: [],
         },
         customInstructions: customInstructions || undefined,
-      };
+      }
 
       const data = await api<{
-        letter?: string;
-        coverLetter?: string;
-        content?: string;
-        data?: { letter?: string; coverLetter?: string; content?: string };
+        letter?: string
+        coverLetter?: string
+        content?: string
+        data?: { letter?: string; coverLetter?: string; content?: string }
       }>("cover-letters", {
         method: "POST",
         body: payload,
-      });
-      console.log("data", data);
+      })
+      console.log("data", data)
       const nextLetter =
-        data.coverLetter ||
-        data.letter ||
-        data.data?.content ||
-        data.data?.letter ||
-        data?.content;
+        data.coverLetter || data.letter || data.data?.content || data.data?.letter || data?.content
 
       if (!nextLetter) {
-        throw new Error("No cover letter returned");
+        throw new Error("No cover letter returned")
       }
 
-      setLetter(nextLetter);
+      setLetter(nextLetter)
     } catch (error) {
-      console.error(error);
-      alert("Failed to generate cover letter. Please try again.");
+      console.error(error)
+      alert("Failed to generate cover letter. Please try again.")
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
   const copyToClipboard = () => {
-    navigator.clipboard.writeText(letter);
-    toast.success("Copied to clipboard!");
-  };
+    navigator.clipboard.writeText(letter)
+    toast.success("Copied to clipboard!")
+  }
 
   const handleEdit = () => {
-    setEditedLetter(letter);
-    setIsEditMode(true);
-  };
+    setEditedLetter(letter)
+    setIsEditMode(true)
+  }
 
   const handleSave = () => {
-    setLetter(editedLetter);
-    setIsEditMode(false);
-    toast.success("Cover letter saved!");
-  };
+    setLetter(editedLetter)
+    setIsEditMode(false)
+    toast.success("Cover letter saved!")
+  }
 
   const handleCancel = () => {
-    setIsEditMode(false);
-    setEditedLetter("");
-  };
+    setIsEditMode(false)
+    setEditedLetter("")
+  }
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
+    <div className="bg-background min-h-screen px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
-        <h1 className="mb-2 text-2xl font-bold text-foreground">
-          Smart Cover Letter Generator
-        </h1>
-        <p className="mb-8 text-muted-foreground">
+        <h1 className="text-foreground mb-2 text-2xl font-bold">Smart Cover Letter Generator</h1>
+        <p className="text-muted-foreground mb-8">
           Turn any job description into a personalized cover letter in seconds.
         </p>
 
@@ -220,7 +198,7 @@ export default function CoverLetterGenerator() {
                     value={formData.jobDescription}
                     onChange={handleChange}
                     rows={4}
-                    className="flex min-h-[96px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[96px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                     placeholder="Paste or summarize the job description here"
                     required
                   />
@@ -239,16 +217,14 @@ export default function CoverLetterGenerator() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="keyAchievement">
-                    One Key Achievement / Strength
-                  </Label>
+                  <Label htmlFor="keyAchievement">One Key Achievement / Strength</Label>
                   <textarea
                     id="keyAchievement"
                     name="keyAchievement"
                     value={formData.keyAchievement}
                     onChange={handleChange}
                     rows={3}
-                    className="flex min-h-[84px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[84px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                     placeholder="• Increased conversion rate by 34% through UX improvements"
                   />
                 </div>
@@ -260,15 +236,15 @@ export default function CoverLetterGenerator() {
                     name="tone"
                     value={formData.tone}
                     onChange={handleChange}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="border-input bg-background text-foreground ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
-                    {(
-                      Object.entries(Tone) as Array<[keyof typeof Tone, string]>
-                    ).map(([toneKey, toneLabel]) => (
-                      <option key={toneKey} value={toneKey}>
-                        {toneLabel}
-                      </option>
-                    ))}
+                    {(Object.entries(Tone) as Array<[keyof typeof Tone, string]>).map(
+                      ([toneKey, toneLabel]) => (
+                        <option key={toneKey} value={toneKey}>
+                          {toneLabel}
+                        </option>
+                      )
+                    )}
                   </select>
                 </div>
 
@@ -284,12 +260,12 @@ export default function CoverLetterGenerator() {
             <div
               className={cn(
                 "relative h-full transition-transform duration-500 transform-3d",
-                isEditMode ? "transform-[rotateY(180deg)]" : "",
+                isEditMode ? "transform-[rotateY(180deg)]" : ""
               )}
             >
               {/* Preview Face */}
               <div className="absolute inset-0 backface-hidden">
-                <Card className="h-full flex flex-col">
+                <Card className="flex h-full flex-col">
                   <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Generated Letter</CardTitle>
                     <ButtonGroup>
@@ -326,26 +302,22 @@ export default function CoverLetterGenerator() {
                       </Tooltip>
                     </ButtonGroup>
                   </CardHeader>
-                  <CardContent className="flex-1 overflow-y-auto space-y-4">
+                  <CardContent className="flex-1 space-y-4 overflow-y-auto">
                     {letter ? (
                       <div className="space-y-4">
-                        <div className="whitespace-pre-wrap rounded-lg bg-muted/30 p-4 text-sm leading-relaxed font-normal border">
+                        <div className="bg-muted/30 rounded-lg border p-4 text-sm leading-relaxed font-normal whitespace-pre-wrap">
                           {letter}
                         </div>
                       </div>
                     ) : (
-                      <p className="text-sm italic text-muted-foreground">
-                        Fill in the form and click Generate to create your cover
-                        letter.
+                      <p className="text-muted-foreground text-sm italic">
+                        Fill in the form and click Generate to create your cover letter.
                       </p>
                     )}
                   </CardContent>
                   <CardFooter className="flex justify-end">
                     <ButtonGroup>
-                      <Button
-                        variant={letter ? "default" : "outline"}
-                        disabled={!letter}
-                      >
+                      <Button variant={letter ? "default" : "outline"} disabled={!letter}>
                         <Download />
                         Download
                       </Button>
@@ -355,10 +327,7 @@ export default function CoverLetterGenerator() {
                             <ChevronDownIcon />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                          align="end"
-                          className="[--radius:1rem]"
-                        >
+                        <DropdownMenuContent align="end" className="[--radius:1rem]">
                           <DropdownMenuGroup>
                             <DropdownMenuItem>
                               <Files />
@@ -377,8 +346,8 @@ export default function CoverLetterGenerator() {
               </div>
 
               {/* Edit Face */}
-              <div className="absolute inset-0 backface-hidden transform-[rotateY(180deg)]">
-                <Card className="h-full flex flex-col">
+              <div className="absolute inset-0 transform-[rotateY(180deg)] backface-hidden">
+                <Card className="flex h-full flex-col">
                   <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Edit Letter</CardTitle>
                     <ButtonGroup>
@@ -397,12 +366,12 @@ export default function CoverLetterGenerator() {
                       </Tooltip>
                     </ButtonGroup>
                   </CardHeader>
-                  <CardContent className="flex-1 flex flex-col">
+                  <CardContent className="flex flex-1 flex-col">
                     <Textarea
                       value={editedLetter}
                       onChange={(e) => setEditedLetter(e.target.value)}
                       className={cn(
-                        "flex-1 resize-none text-sm leading-relaxed font-normal bg-muted/20",
+                        "bg-muted/20 flex-1 resize-none text-sm leading-relaxed font-normal"
                       )}
                       placeholder="Edit your cover letter here..."
                     />
@@ -411,10 +380,7 @@ export default function CoverLetterGenerator() {
                     <Button variant="outline" onClick={handleCancel}>
                       Cancel
                     </Button>
-                    <Button
-                      onClick={handleSave}
-                      disabled={editedLetter === letter}
-                    >
+                    <Button onClick={handleSave} disabled={editedLetter === letter}>
                       <Save />
                       Save
                     </Button>
@@ -426,5 +392,5 @@ export default function CoverLetterGenerator() {
         </div>
       </div>
     </div>
-  );
+  )
 }
