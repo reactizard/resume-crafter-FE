@@ -49,6 +49,38 @@ export default function CoverLetterGenerator() {
   const [editedLetter, setEditedLetter] = useState("")
   const [loading, setLoading] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
+  const [scoreData, setScoreData] = useState<{
+    overallScore: number
+    breakdown?: unknown
+    feedback?: unknown
+  } | null>(null)
+  const [scoreLoading, setScoreLoading] = useState(false)
+
+  const fetchScore = async (content: string) => {
+    if (!content?.trim()) return
+    setScoreLoading(true)
+    setScoreData(null)
+    try {
+      const res = await api<{
+        status: number
+        data: { overallScore: number; breakdown?: unknown; feedback?: unknown }
+      }>("cover-letters/score", {
+        method: "POST",
+        body: {
+          content,
+          jobTitle: formData.jobTitle,
+          companyName: formData.company,
+          jobDescription: formData.jobDescription || undefined,
+        },
+      })
+      if (res.data) setScoreData(res.data)
+    } catch {
+      setScoreData(null)
+      toast.error("Could not load cover letter score")
+    } finally {
+      setScoreLoading(false)
+    }
+  }
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -100,6 +132,7 @@ export default function CoverLetterGenerator() {
       }
 
       setLetter(nextLetter)
+      fetchScore(nextLetter)
     } catch (error) {
       console.error(error)
       alert("Failed to generate cover letter. Please try again.")
@@ -119,9 +152,11 @@ export default function CoverLetterGenerator() {
   }
 
   const handleSave = () => {
-    setLetter(editedLetter)
+    const nextLetter = editedLetter
+    setLetter(nextLetter)
     setIsEditMode(false)
     toast.success("Cover letter saved!")
+    fetchScore(nextLetter)
   }
 
   const handleCancel = () => {
@@ -294,12 +329,27 @@ export default function CoverLetterGenerator() {
                   <CardHeader className="flex flex-row items-center justify-between gap-2">
                     <CardTitle className="flex items-center gap-2">
                       <span>Generated Letter</span>
-                      <AnimatedCircularProgressBar
-                        value={60}
-                        gaugePrimaryColor="green"
-                        gaugeSecondaryColor="rgba(0, 0, 0, 0.1)"
-                        className="size-8 shrink-0 [&>span]:text-[15px]"
-                      />
+                      {letter && (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex">
+                              <AnimatedCircularProgressBar
+                                value={scoreData?.overallScore ?? 0}
+                                gaugePrimaryColor="green"
+                                gaugeSecondaryColor="rgba(0, 0, 0, 0.1)"
+                                className="size-8 shrink-0 [&>span]:text-[12px]"
+                              />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {scoreLoading
+                              ? "Getting score…"
+                              : scoreData != null
+                                ? `Score: ${scoreData.overallScore}`
+                                : "Score"}
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
                     </CardTitle>
 
                     <ButtonGroup>
