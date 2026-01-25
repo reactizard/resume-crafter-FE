@@ -1,6 +1,7 @@
 // app/cover-letter/page.tsx
 "use client"
 
+import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -17,18 +18,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
-import {
-  ChevronDownIcon,
-  Copy,
-  Download,
-  Files,
-  FileSpreadsheet,
-  Pencil,
-  Save,
-  X,
-} from "lucide-react"
+import { pdf } from "@react-pdf/renderer"
+import { ChevronDownIcon, Copy, Download, FileSpreadsheet, Pencil, Save, X } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
+import { CoverLetterDocument } from "./_components/pdf-layout"
 
 const Tone = {
   professional: "Professional",
@@ -133,6 +127,37 @@ export default function CoverLetterGenerator() {
   const handleCancel = () => {
     setIsEditMode(false)
     setEditedLetter("")
+  }
+
+  const [pdfDownloading, setPdfDownloading] = useState(false)
+
+  const downloadCoverLetterPDF = async () => {
+    if (!letter) return
+    setPdfDownloading(true)
+    try {
+      const blob = await pdf(
+        <CoverLetterDocument
+          data={{
+            name: formData.name,
+            company: formData.company,
+            jobTitle: formData.jobTitle || undefined,
+            body: letter,
+          }}
+        />
+      ).toBlob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${formData.name.replace(/\s+/g, "_")}_Cover_Letter_${formData.company.replace(/\s+/g, "_")}.pdf`
+      link.click()
+      URL.revokeObjectURL(url)
+      toast.success("PDF downloaded")
+    } catch (e) {
+      console.error("PDF generation failed:", e)
+      toast.error("Failed to generate PDF")
+    } finally {
+      setPdfDownloading(false)
+    }
   }
 
   return (
@@ -266,14 +291,23 @@ export default function CoverLetterGenerator() {
               {/* Preview Face */}
               <div className="absolute inset-0 backface-hidden">
                 <Card className="flex h-full flex-col">
-                  <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle>Generated Letter</CardTitle>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2">
+                    <CardTitle className="flex items-center gap-2">
+                      <span>Generated Letter</span>
+                      <AnimatedCircularProgressBar
+                        value={60}
+                        gaugePrimaryColor="green"
+                        gaugeSecondaryColor="rgba(0, 0, 0, 0.1)"
+                        className="size-8 shrink-0 [&>span]:text-[15px]"
+                      />
+                    </CardTitle>
+
                     <ButtonGroup>
                       {letter && (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button
-                              variant="secondary"
+                              variant="ghost"
                               size="icon"
                               onClick={handleEdit}
                               aria-label="Edit letter"
@@ -305,7 +339,10 @@ export default function CoverLetterGenerator() {
                   <CardContent className="flex-1 space-y-4 overflow-y-auto">
                     {letter ? (
                       <div className="space-y-4">
-                        <div className="bg-muted/30 rounded-lg border p-4 text-sm leading-relaxed font-normal whitespace-pre-wrap">
+                        <div
+                          id="cover-letter-preview"
+                          className="bg-muted/30 rounded-lg border p-4 text-sm leading-relaxed font-normal whitespace-pre-wrap"
+                        >
                           {letter}
                         </div>
                       </div>
@@ -317,9 +354,13 @@ export default function CoverLetterGenerator() {
                   </CardContent>
                   <CardFooter className="flex justify-end">
                     <ButtonGroup>
-                      <Button variant={letter ? "default" : "outline"} disabled={!letter}>
+                      <Button
+                        onClick={downloadCoverLetterPDF}
+                        variant={letter ? "default" : "outline"}
+                        disabled={!letter || pdfDownloading}
+                      >
                         <Download />
-                        Download
+                        {pdfDownloading ? "Generating…" : "Download"}
                       </Button>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -329,10 +370,10 @@ export default function CoverLetterGenerator() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="[--radius:1rem]">
                           <DropdownMenuGroup>
-                            <DropdownMenuItem>
+                            {/* <DropdownMenuItem>
                               <Files />
                               PDF
-                            </DropdownMenuItem>
+                            </DropdownMenuItem> */}
                             <DropdownMenuItem>
                               <FileSpreadsheet />
                               DOCX
@@ -347,7 +388,7 @@ export default function CoverLetterGenerator() {
 
               {/* Edit Face */}
               <div className="absolute inset-0 transform-[rotateY(180deg)] backface-hidden">
-                <Card className="flex h-full flex-col">
+                <Card className="flex h-full min-h-0 flex-col">
                   <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Edit Letter</CardTitle>
                     <ButtonGroup>
@@ -366,12 +407,12 @@ export default function CoverLetterGenerator() {
                       </Tooltip>
                     </ButtonGroup>
                   </CardHeader>
-                  <CardContent className="flex flex-1 flex-col">
+                  <CardContent className="flex min-h-0 flex-1 flex-col">
                     <Textarea
                       value={editedLetter}
                       onChange={(e) => setEditedLetter(e.target.value)}
                       className={cn(
-                        "bg-muted/20 flex-1 resize-none text-sm leading-relaxed font-normal"
+                        "bg-muted/20 min-h-0 flex-1 resize-none text-sm leading-relaxed font-normal"
                       )}
                       placeholder="Edit your cover letter here..."
                     />
