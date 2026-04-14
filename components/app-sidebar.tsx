@@ -1,4 +1,17 @@
-import { ChevronUp, FileText, Home, User2 } from "lucide-react"
+"use client"
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Eye,
+  FileTerminal,
+  FileText,
+  GitCompareArrows,
+  Home,
+  NotebookTabs,
+  User2,
+} from "lucide-react"
+import { useState } from "react"
 
 import {
   Sidebar,
@@ -10,6 +23,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import {
   DropdownMenu,
@@ -30,9 +46,37 @@ const items = [
     url: "/cover-letter",
     icon: FileText,
   },
+  {
+    title: "Resume Crafter",
+    url: "/resume-crafter",
+    icon: FileTerminal,
+    children: [
+      { title: "Resume Versions", url: "/resume-crafter/versions", icon: GitCompareArrows },
+      { title: "Resume Review", url: "/resume-crafter/review", icon: Eye },
+    ],
+  },
+  {
+    title: "Application Tracker",
+    url: "/application-tracker",
+    icon: NotebookTabs,
+  },
 ]
 
+type Item = (typeof items)[number]
+
+function isParent(item: Item): item is Item & {
+  children: {
+    title: string
+    url: string
+    icon?: React.ComponentType<{ className?: string }>
+  }[]
+} {
+  return "children" in item && Array.isArray(item.children) && item.children.length > 0
+}
+
 export function AppSidebar() {
+  const [openKey, setOpenKey] = useState<string | null>("Resume Crafter")
+
   return (
     <Sidebar collapsible="icon">
       <SidebarContent>
@@ -40,16 +84,49 @@ export function AppSidebar() {
           <SidebarGroupLabel>Resume Crafter</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <a href={item.url}>
+              {items.map((item) =>
+                isParent(item) ? (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton
+                      onClick={() => setOpenKey((k) => (k === item.title ? null : item.title))}
+                      className="cursor-pointer"
+                    >
                       <item.icon />
                       <span>{item.title}</span>
-                    </a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+                      {openKey === item.title ? (
+                        <ChevronDown className="ml-auto size-4 shrink-0" />
+                      ) : (
+                        <ChevronRight className="ml-auto size-4 shrink-0" />
+                      )}
+                    </SidebarMenuButton>
+                    {openKey === item.title && (
+                      <SidebarMenuSub>
+                        {item.children.map((child) => (
+                          <SidebarMenuSubItem key={child.title}>
+                            <SidebarMenuSubButton asChild>
+                              <a href={child.url}>
+                                {"icon" in child && child.icon ? (
+                                  <child.icon className="size-4 shrink-0" />
+                                ) : null}
+                                <span>{child.title}</span>
+                              </a>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        ))}
+                      </SidebarMenuSub>
+                    )}
+                  </SidebarMenuItem>
+                ) : (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild>
+                      <a href={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

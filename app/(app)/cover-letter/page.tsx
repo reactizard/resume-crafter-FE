@@ -2,6 +2,7 @@
 "use client"
 
 import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar"
+import { BorderBeam } from "@/components/ui/border-beam"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -325,7 +326,7 @@ export default function CoverLetterGenerator() {
             >
               {/* Preview Face */}
               <div className="absolute inset-0 backface-hidden">
-                <Card className="flex h-full flex-col">
+                <Card className="relative flex h-full flex-col overflow-hidden">
                   <CardHeader className="flex flex-row items-center justify-between gap-2">
                     <CardTitle className="flex items-center gap-2">
                       <span>Generated Letter</span>
@@ -433,6 +434,20 @@ export default function CoverLetterGenerator() {
                       </DropdownMenu>
                     </ButtonGroup>
                   </CardFooter>
+                  <BorderBeam
+                    duration={6}
+                    size={400}
+                    className="from-transparent via-red-500 to-transparent"
+                    style={{ display: letter ? "block" : "none" }}
+                  />
+                  <BorderBeam
+                    duration={6}
+                    delay={3}
+                    size={400}
+                    //borderWidth={2}
+                    className="from-transparent via-blue-500 to-transparent"
+                    style={{ display: letter ? "block" : "none" }}
+                  />
                 </Card>
               </div>
 
