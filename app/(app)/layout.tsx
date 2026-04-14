@@ -45,7 +45,9 @@ export default function RootLayout({
         <AppSidebar />
         <SidebarInset>
           <AppNavbar />
-          {children}
+          <div className="bg-background min-h-screen px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-4xl">{children}</div>
+          </div>
         </SidebarInset>
       </SidebarProvider>
       <Toaster />

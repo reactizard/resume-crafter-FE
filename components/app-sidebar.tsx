@@ -11,7 +11,7 @@ import {
   NotebookTabs,
   User2,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
   Sidebar,
@@ -51,8 +51,8 @@ const items = [
     url: "/resume-crafter",
     icon: FileTerminal,
     children: [
-      { title: "Resume Versions", url: "/resume-crafter/versions", icon: GitCompareArrows },
-      { title: "Resume Review", url: "/resume-crafter/review", icon: Eye },
+      { title: "Resume Versions", url: "/resume/versions", icon: GitCompareArrows },
+      { title: "Resume Review", url: "/resume/review", icon: Eye },
     ],
   },
   {
@@ -76,6 +76,11 @@ function isParent(item: Item): item is Item & {
 
 export function AppSidebar() {
   const [openKey, setOpenKey] = useState<string | null>("Resume Crafter")
+  const [isMounted, setIsMounted] = useState(false)
+
+  useEffect(() => {
+    setIsMounted(true)
+  }, [])
 
   return (
     <Sidebar collapsible="icon">
@@ -135,25 +140,32 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuButton>
-                  <User2 /> Username
-                  <ChevronUp className="ml-auto" />
-                </SidebarMenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" className="w-[--radix-popper-anchor-width]">
-                <DropdownMenuItem>
-                  <span>Account</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <span>Billing</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <span>Sign out</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {isMounted ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuButton>
+                    <User2 /> Username
+                    <ChevronUp className="ml-auto" />
+                  </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" className="w-[--radix-popper-anchor-width]">
+                  <DropdownMenuItem>
+                    <span>Account</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <span>Billing</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem>
+                    <span>Sign out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <SidebarMenuButton>
+                <User2 /> Username
+                <ChevronUp className="ml-auto" />
+              </SidebarMenuButton>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
