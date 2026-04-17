@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { formatDate } from "@/lib/date"
 
 type ResumeVersion = {
   id: string
@@ -67,6 +68,9 @@ const columns: ColumnDef<ResumeVersion>[] = [
   {
     accessorKey: "createdAt",
     header: "Created At",
+    cell: ({ row }) => {
+      return <div>{formatDate(row.original.createdAt)}</div>
+    },
   },
   {
     accessorKey: "appliedAt",
@@ -87,6 +91,7 @@ const columns: ColumnDef<ResumeVersion>[] = [
           <DropdownMenuContent align="end">
             <DropdownMenuItem>Edit {row.original.version}</DropdownMenuItem>
             <DropdownMenuItem>Duplicate</DropdownMenuItem>
+            <DropdownMenuItem>Compare</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive">Delete</DropdownMenuItem>
           </DropdownMenuContent>
@@ -98,14 +103,19 @@ const columns: ColumnDef<ResumeVersion>[] = [
 
 export default function Page() {
   return (
-    <DataTable
-      columns={columns}
-      data={data}
-      searchColumn="version"
-      searchPlaceholder="Search by version..."
-      filterColumn="appliedAt"
-      filterLabel="companies"
-      initialPageSize={5}
-    />
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button>Create Version</Button>
+      </div>
+      <DataTable
+        columns={columns}
+        data={data}
+        searchColumn="version"
+        searchPlaceholder="Search by version..."
+        filterColumn="appliedAt"
+        filterLabel="companies"
+        initialPageSize={5}
+      />
+    </div>
   )
 }
