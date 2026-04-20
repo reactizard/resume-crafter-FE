@@ -11,6 +11,7 @@ import {
   NotebookTabs,
   User2,
 } from "lucide-react"
+import Link from "next/link"
 import { useEffect, useState } from "react"
 
 import {
@@ -109,12 +110,12 @@ export function AppSidebar() {
                         {item.children.map((child) => (
                           <SidebarMenuSubItem key={child.title}>
                             <SidebarMenuSubButton asChild>
-                              <a href={child.url}>
+                              <Link href={child.url}>
                                 {"icon" in child && child.icon ? (
                                   <child.icon className="size-4 shrink-0" />
                                 ) : null}
                                 <span>{child.title}</span>
-                              </a>
+                              </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
                         ))}
@@ -124,10 +125,10 @@ export function AppSidebar() {
                 ) : (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
-                      <a href={item.url}>
+                      <Link href={item.url}>
                         <item.icon />
                         <span>{item.title}</span>
-                      </a>
+                      </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )

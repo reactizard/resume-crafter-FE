@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table"
 import { MoreHorizontalIcon } from "lucide-react"
+import Link from "next/link"
 
 import { Button } from "@/components/ui/button"
 import { DataTable } from "@/components/ui/data-table"
@@ -105,7 +106,9 @@ export default function Page() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
-        <Button>Create Version</Button>
+        <Button asChild>
+          <Link href="/resume/versions/create">Create Version</Link>
+        </Button>
       </div>
       <DataTable
         columns={columns}
