@@ -2,6 +2,34 @@ interface ApiOptions {
   method: "GET" | "POST" | "PUT" | "DELETE"
   body?: object
 }
+
+const LOGIN_ROUTE = "/login"
+let isHandlingUnauthorized = false
+
+const isAuthEndpoint = (endpoint: string) => endpoint.startsWith("auth/")
+
+const handleUnauthorized = async () => {
+  if (typeof window === "undefined" || isHandlingUnauthorized) return
+
+  isHandlingUnauthorized = true
+
+  try {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL
+    if (apiUrl) {
+      // Use raw fetch to avoid recursive calls to api().
+      await fetch(`${apiUrl}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+      }).catch(() => undefined)
+    }
+  } finally {
+    if (window.location.pathname !== LOGIN_ROUTE) {
+      window.location.replace(LOGIN_ROUTE)
+    }
+    isHandlingUnauthorized = false
+  }
+}
+
 export const api = async <T extends object>(endpoint: string, options: ApiOptions): Promise<T> => {
   const { method, body } = options
 
@@ -15,12 +43,19 @@ export const api = async <T extends object>(endpoint: string, options: ApiOption
     body: body ? JSON.stringify(body) : undefined,
   })
 
-  if (res.status == 401 || res.status == 403) {
-    // logout the user
+  if ((res.status === 401 || res.status === 403) && !isAuthEndpoint(endpoint)) {
+    await handleUnauthorized()
   }
+
   if (!res.ok) {
     const error = await res.json().catch(() => ({}))
     throw new Error(error.message || `HTTP ${res.status}`)
   }
+
+  const contentType = res.headers.get("content-type") ?? ""
+  if (!contentType.includes("application/json")) {
+    return {} as T
+  }
+
   return res.json() as T
 }

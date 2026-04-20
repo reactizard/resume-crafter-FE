@@ -4,12 +4,12 @@ import Link from "next/link"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
-import { api } from "@/services/api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { api } from "@/services/api"
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonObject | JsonValue[]
@@ -39,7 +39,11 @@ function isPrimitiveArray(value: JsonValue[]): value is JsonPrimitive[] {
   return value.every((item) => typeof item !== "object" || item === null)
 }
 
-function setValueAtPath(root: JsonObject, path: (string | number)[], nextValue: JsonValue): JsonObject {
+function setValueAtPath(
+  root: JsonObject,
+  path: (string | number)[],
+  nextValue: JsonValue
+): JsonObject {
   if (path.length === 0) return root
 
   const [head, ...tail] = path
@@ -220,7 +224,10 @@ export default function CreateResumeVersionPage() {
             onChange={(event) => updateField(path, event.target.value)}
           />
         ) : (
-          <Input value={primitiveValue} onChange={(event) => updateField(path, event.target.value)} />
+          <Input
+            value={primitiveValue}
+            onChange={(event) => updateField(path, event.target.value)}
+          />
         )}
       </div>
     )
@@ -327,7 +334,9 @@ export default function CreateResumeVersionPage() {
         <Card>
           <CardHeader>
             <CardTitle>Dynamic Form</CardTitle>
-            <CardDescription>Form fields are rendered from backend structured data.</CardDescription>
+            <CardDescription>
+              Form fields are rendered from backend structured data.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSave} className="space-y-4">
@@ -368,7 +377,9 @@ export default function CreateResumeVersionPage() {
           </CardHeader>
           <CardContent>
             {!structuredResume ? (
-              <p className="text-muted-foreground text-sm">Upload a PDF to see structured data preview.</p>
+              <p className="text-muted-foreground text-sm">
+                Upload a PDF to see structured data preview.
+              </p>
             ) : (
               <pre className="bg-muted max-h-[640px] overflow-auto rounded-md p-3 text-xs whitespace-pre-wrap">
                 {JSON.stringify(structuredResume, null, 2)}

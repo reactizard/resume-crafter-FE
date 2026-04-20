@@ -26,4 +26,9 @@ export const authService = {
 
     return response
   },
+  logout: async () => {
+    await api<Record<string, never>>("auth/logout", {
+      method: "POST",
+    })
+  },
 }

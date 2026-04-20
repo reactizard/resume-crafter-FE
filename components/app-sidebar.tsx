@@ -12,8 +12,11 @@ import {
   User2,
 } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
 
+import { authService } from "@/services/auth.service"
 import {
   Sidebar,
   SidebarContent,
@@ -76,12 +79,30 @@ function isParent(item: Item): item is Item & {
 }
 
 export function AppSidebar() {
+  const router = useRouter()
   const [openKey, setOpenKey] = useState<string | null>("Resume Crafter")
   const [isMounted, setIsMounted] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   useEffect(() => {
     setIsMounted(true)
   }, [])
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return
+    setIsLoggingOut(true)
+
+    try {
+      await authService.logout()
+    } catch {
+      toast.error("Unable to sign out. Please try again.")
+      setIsLoggingOut(false)
+      return
+    }
+
+    router.replace("/login")
+    router.refresh()
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -156,8 +177,8 @@ export function AppSidebar() {
                   <DropdownMenuItem>
                     <span>Billing</span>
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <span>Sign out</span>
+                  <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
+                    <span>{isLoggingOut ? "Signing out..." : "Sign out"}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
