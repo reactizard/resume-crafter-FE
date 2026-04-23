@@ -356,7 +356,7 @@ export default function CreateResumeVersionPage() {
                   Upload a resume to generate fields from backend response.
                 </p>
               ) : (
-                <div className="space-y-4">
+                <div className="max-h-[640px] space-y-4 overflow-auto rounded-md border p-3">
                   {Object.entries(structuredResume).map(([key, value]) =>
                     renderNode(key, value, [key], true)
                   )}
