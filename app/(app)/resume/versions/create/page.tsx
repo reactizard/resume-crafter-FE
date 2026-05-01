@@ -1,15 +1,18 @@
 "use client"
 
+import { Download } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/services/api"
+import { ResumeTemplate } from "./_components/resume-template"
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonObject | JsonValue[]
@@ -124,7 +127,35 @@ export default function CreateResumeVersionPage() {
   const [isUploadingResume, setIsUploadingResume] = useState(false)
   const [versionName, setVersionName] = useState("")
   const [structuredResume, setStructuredResume] = useState<JsonObject | null>(null)
+  const [pdfDownloading, setPdfDownloading] = useState(false)
+  const [isPreviewMode, setIsPreviewMode] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const templateRef = useRef<HTMLDivElement>(null)
+
+  const handleDownloadPdf = async () => {
+    if (!templateRef.current || !structuredResume) return
+    setPdfDownloading(true)
+    try {
+      const html2pdf = (await import("html2pdf.js")).default
+      const filename = `${(versionName || "resume").replace(/\s+/g, "_")}.pdf`
+      await html2pdf()
+        .from(templateRef.current)
+        .set({
+          margin: [10, 10, 10, 10],
+          filename,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+        })
+        .save()
+      toast.success("PDF downloaded")
+    } catch (error) {
+      console.error(error)
+      toast.error("Failed to generate PDF")
+    } finally {
+      setPdfDownloading(false)
+    }
+  }
 
   const updateField = (path: (string | number)[], value: JsonValue) => {
     setStructuredResume((prev) => {
@@ -330,15 +361,61 @@ export default function CreateResumeVersionPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Dynamic Form</CardTitle>
+      <Card>
+        <CardHeader className="flex flex-row items-start justify-between gap-2">
+          <div className="space-y-1">
+            <CardTitle>{isPreviewMode ? "Resume Preview" : "Dynamic Form"}</CardTitle>
             <CardDescription>
-              Form fields are rendered from backend structured data.
+              {isPreviewMode
+                ? "Live template rendered from your edits."
+                : "Form fields are rendered from backend structured data."}
             </CardDescription>
-          </CardHeader>
-          <CardContent>
+          </div>
+          <ButtonGroup>
+            <Button
+              type="button"
+              size="sm"
+              variant={isPreviewMode ? "outline" : "default"}
+              onClick={() => setIsPreviewMode(false)}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={isPreviewMode ? "default" : "outline"}
+              onClick={() => setIsPreviewMode(true)}
+              disabled={!structuredResume}
+            >
+              Preview
+            </Button>
+          </ButtonGroup>
+        </CardHeader>
+        <CardContent>
+          {isPreviewMode ? (
+            !structuredResume ? (
+              <p className="text-muted-foreground text-sm">
+                Upload a PDF to see the resume preview.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="max-h-[720px] overflow-auto rounded-md bg-slate-100 p-4">
+                  <div ref={templateRef}>
+                    <ResumeTemplate data={structuredResume} />
+                  </div>
+                </div>
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={handleDownloadPdf}
+                  disabled={pdfDownloading}
+                >
+                  <Download />
+                  {pdfDownloading ? "Generating..." : "Download PDF"}
+                </Button>
+              </div>
+            )
+          ) : (
             <form onSubmit={handleSave} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="versionName">Version Name</Label>
@@ -367,27 +444,9 @@ export default function CreateResumeVersionPage() {
                 Save Draft Version
               </Button>
             </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Structured Preview</CardTitle>
-            <CardDescription>Live data snapshot from editable dynamic fields.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!structuredResume ? (
-              <p className="text-muted-foreground text-sm">
-                Upload a PDF to see structured data preview.
-              </p>
-            ) : (
-              <pre className="bg-muted max-h-[640px] overflow-auto rounded-md p-3 text-xs whitespace-pre-wrap">
-                {JSON.stringify(structuredResume, null, 2)}
-              </pre>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }
