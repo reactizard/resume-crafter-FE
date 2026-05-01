@@ -12,7 +12,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/services/api"
-import { ResumeTemplate } from "./_components/resume-template"
+import { TemplatePicker } from "./_components/template-picker"
+import {
+  DEFAULT_TEMPLATE_ID,
+  RESUME_TEMPLATES,
+  type ResumeTemplateId,
+} from "./_components/templates"
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonObject | JsonValue[]
@@ -129,8 +134,13 @@ export default function CreateResumeVersionPage() {
   const [structuredResume, setStructuredResume] = useState<JsonObject | null>(null)
   const [pdfDownloading, setPdfDownloading] = useState(false)
   const [isPreviewMode, setIsPreviewMode] = useState(false)
+  const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
+
+  const SelectedTemplate =
+    RESUME_TEMPLATES.find((entry) => entry.id === templateId)?.Component ??
+    RESUME_TEMPLATES[0].Component
 
   const handleDownloadPdf = async () => {
     if (!templateRef.current || !structuredResume) return
@@ -399,9 +409,12 @@ export default function CreateResumeVersionPage() {
               </p>
             ) : (
               <div className="space-y-4">
+                <div className="flex justify-end">
+                  <TemplatePicker value={templateId} onChange={setTemplateId} />
+                </div>
                 <div className="max-h-[720px] overflow-auto rounded-md bg-slate-100 p-4">
                   <div ref={templateRef}>
-                    <ResumeTemplate data={structuredResume} />
+                    <SelectedTemplate data={structuredResume} />
                   </div>
                 </div>
                 <Button

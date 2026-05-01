@@ -1,72 +1,16 @@
 "use client"
 
 import { cn } from "@/lib/utils"
+import {
+  KNOWN_KEYS,
+  isEmpty,
+  renderExtraValue,
+  toSkillList,
+  toTitle,
+  type ResumeData,
+} from "./utils"
 
-type ExperienceEntry = {
-  role?: string
-  company?: string
-  dates?: string
-  highlights?: string[]
-}
-
-type EducationEntry = {
-  degree?: string
-  field?: string
-  school?: string
-  dates?: string
-}
-
-type ResumeData = {
-  name?: string
-  email?: string
-  skills?: string | string[]
-  experience?: ExperienceEntry[]
-  education?: EducationEntry[]
-  [key: string]: unknown
-}
-
-const KNOWN_KEYS = new Set(["name", "email", "skills", "experience", "education"])
-
-function toSkillList(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.map((item) => (item == null ? "" : String(item)).trim()).filter(Boolean)
-  }
-  if (typeof value === "string") {
-    return value
-      .split(/[,\n]/)
-      .map((item) => item.trim())
-      .filter(Boolean)
-  }
-  return []
-}
-
-function isEmpty(value: unknown): boolean {
-  if (value == null) return true
-  if (typeof value === "string") return value.trim() === ""
-  if (Array.isArray(value)) return value.length === 0
-  if (typeof value === "object") return Object.keys(value as object).length === 0
-  return false
-}
-
-function renderExtraValue(value: unknown): string {
-  if (value == null) return ""
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-    return String(value)
-  }
-  if (Array.isArray(value) && value.every((v) => typeof v !== "object" || v === null)) {
-    return value.map((v) => (v == null ? "" : String(v))).join(", ")
-  }
-  return JSON.stringify(value)
-}
-
-function toTitle(key: string): string {
-  return key
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-}
-
-export function ResumeTemplate({
+export function MinimalTemplate({
   data,
   className,
 }: {
@@ -92,9 +36,7 @@ export function ResumeTemplate({
     >
       {showHeader && (
         <header className="mb-5 border-b border-slate-300 pb-3">
-          {r.name?.trim() && (
-            <h2 className="text-2xl font-bold tracking-tight">{r.name}</h2>
-          )}
+          {r.name?.trim() && <h2 className="text-2xl font-bold tracking-tight">{r.name}</h2>}
           {r.email?.trim() && <p className="mt-1 text-xs text-slate-600">{r.email}</p>}
         </header>
       )}
