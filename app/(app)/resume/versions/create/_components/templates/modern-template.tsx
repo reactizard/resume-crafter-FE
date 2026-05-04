@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils"
 import {
   KNOWN_KEYS,
+  getSummaryText,
   isEmpty,
   renderExtraValue,
   toSkillList,
@@ -18,6 +19,7 @@ export function ModernTemplate({
   className?: string
 }) {
   const r = data as ResumeData
+  const summary = getSummaryText(data)
   const skills = toSkillList(r.skills)
   const experience = Array.isArray(r.experience) ? r.experience : []
   const education = Array.isArray(r.education) ? r.education : []
@@ -30,6 +32,7 @@ export function ModernTemplate({
   const isCompletelyEmpty =
     !hasName &&
     !hasEmail &&
+    !summary &&
     skills.length === 0 &&
     experience.length === 0 &&
     education.length === 0 &&
@@ -82,6 +85,15 @@ export function ModernTemplate({
       </aside>
 
       <main className="flex-1 space-y-5 p-6 text-slate-900">
+        {summary && (
+          <section>
+            <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">
+              Summary
+            </h3>
+            <p className="whitespace-pre-line text-slate-700">{summary}</p>
+          </section>
+        )}
+
         {experience.length > 0 && (
           <section>
             <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">

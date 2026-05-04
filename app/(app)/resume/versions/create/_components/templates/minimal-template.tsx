@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils"
 import {
   KNOWN_KEYS,
+  getSummaryText,
   isEmpty,
   renderExtraValue,
   toSkillList,
@@ -18,6 +19,7 @@ export function MinimalTemplate({
   className?: string
 }) {
   const r = data as ResumeData
+  const summary = getSummaryText(data)
   const skills = toSkillList(r.skills)
   const experience = Array.isArray(r.experience) ? r.experience : []
   const education = Array.isArray(r.education) ? r.education : []
@@ -39,6 +41,15 @@ export function MinimalTemplate({
           {r.name?.trim() && <h2 className="text-2xl font-bold tracking-tight">{r.name}</h2>}
           {r.email?.trim() && <p className="mt-1 text-xs text-slate-600">{r.email}</p>}
         </header>
+      )}
+
+      {summary && (
+        <section className="mb-5">
+          <h3 className="mb-2 text-xs font-semibold tracking-wider text-slate-700 uppercase">
+            Summary
+          </h3>
+          <p className="whitespace-pre-line text-slate-700">{summary}</p>
+        </section>
       )}
 
       {skills.length > 0 && (
@@ -135,6 +146,7 @@ export function MinimalTemplate({
       )}
 
       {!showHeader &&
+        !summary &&
         skills.length === 0 &&
         experience.length === 0 &&
         education.length === 0 &&

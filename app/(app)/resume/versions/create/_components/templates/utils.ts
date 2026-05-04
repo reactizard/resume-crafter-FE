@@ -15,13 +15,38 @@ export type EducationEntry = {
 export type ResumeData = {
   name?: string
   email?: string
+  summary?: string | string[]
   skills?: string | string[]
   experience?: ExperienceEntry[]
   education?: EducationEntry[]
   [key: string]: unknown
 }
 
-export const KNOWN_KEYS = new Set(["name", "email", "skills", "experience", "education"])
+const SUMMARY_KEYS = ["summary", "overview", "objective", "profile", "about"] as const
+
+export const KNOWN_KEYS = new Set([
+  "name",
+  "email",
+  "skills",
+  "experience",
+  "education",
+  ...SUMMARY_KEYS,
+])
+
+export function getSummaryText(data: Record<string, unknown>): string {
+  for (const key of SUMMARY_KEYS) {
+    const value = data[key]
+    if (typeof value === "string" && value.trim()) return value.trim()
+    if (Array.isArray(value)) {
+      const joined = value
+        .map((item) => (typeof item === "string" ? item.trim() : ""))
+        .filter(Boolean)
+        .join("\n\n")
+      if (joined) return joined
+    }
+  }
+  return ""
+}
 
 export function toSkillList(value: unknown): string[] {
   if (Array.isArray(value)) {
