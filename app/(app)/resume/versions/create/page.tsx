@@ -1,17 +1,18 @@
 "use client"
 
-import { Download } from "lucide-react"
+import { ArrowLeft, ArrowRight, Download } from "lucide-react"
 import Link from "next/link"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { api } from "@/services/api"
+import { PdfSnapshot } from "./_components/pdf-snapshot"
+import { Stepper } from "./_components/stepper"
 import { TemplatePicker } from "./_components/template-picker"
 import {
   DEFAULT_TEMPLATE_ID,
@@ -29,6 +30,14 @@ type StructureResponse = {
   message?: string
   errors?: string[]
 }
+
+type StepId = 1 | 2 | 3
+
+const STEPS = [
+  { id: 1, label: "Upload" },
+  { id: 2, label: "Edit" },
+  { id: 3, label: "Template" },
+]
 
 function toTitleCase(value: string) {
   return value
@@ -54,14 +63,12 @@ function setValueAtPath(
 ): JsonObject {
   if (path.length === 0) return root
 
-  const [head, ...tail] = path
   const clonedRoot: JsonObject = structuredClone(root)
-
   let cursor: JsonValue = clonedRoot
 
-  for (let index = 0; index < tail.length; index += 1) {
+  for (let index = 0; index < path.length - 1; index += 1) {
     const segment = path[index]
-    const nextSegment = tail[index]
+    const nextSegment = path[index + 1]
 
     if (typeof segment === "number") {
       if (!Array.isArray(cursor)) return clonedRoot
@@ -93,7 +100,7 @@ function setValueAtPath(
   return clonedRoot
 }
 
-async function extractPdfText(file: File) {
+async function processPdf(file: File): Promise<{ text: string; images: string[] }> {
   const arrayBuffer = await file.arrayBuffer()
   const pdfjs = await import("pdfjs-dist")
 
@@ -102,14 +109,14 @@ async function extractPdfText(file: File) {
     import.meta.url
   ).toString()
 
-  const loadingTask = pdfjs.getDocument({ data: arrayBuffer })
-  const pdf = await loadingTask.promise
-  const pages: string[] = []
+  const pdf = await pdfjs.getDocument({ data: arrayBuffer }).promise
+  const pageTexts: string[] = []
+  const pageImages: string[] = []
 
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
     const page = await pdf.getPage(pageNumber)
-    const content = await page.getTextContent()
 
+    const content = await page.getTextContent()
     const pageText = content.items
       .map((item) => {
         if (!("str" in item)) return ""
@@ -121,19 +128,31 @@ async function extractPdfText(file: File) {
       .replace(/[ \t]+/g, " ")
       .replace(/\n{2,}/g, "\n")
       .trim()
+    pageTexts.push(pageText)
 
-    pages.push(pageText)
+    const viewport = page.getViewport({ scale: 1.5 })
+    const canvas = document.createElement("canvas")
+    canvas.width = viewport.width
+    canvas.height = viewport.height
+    const ctx = canvas.getContext("2d")
+    if (ctx) {
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise
+      pageImages.push(canvas.toDataURL("image/jpeg", 0.85))
+    }
   }
 
-  return pages.join("\n")
+  return { text: pageTexts.join("\n"), images: pageImages }
 }
 
 export default function CreateResumeVersionPage() {
   const [isUploadingResume, setIsUploadingResume] = useState(false)
   const [versionName, setVersionName] = useState("")
   const [structuredResume, setStructuredResume] = useState<JsonObject | null>(null)
+  const [pdfPageImages, setPdfPageImages] = useState<string[] | null>(null)
+  const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
   const [pdfDownloading, setPdfDownloading] = useState(false)
-  const [isPreviewMode, setIsPreviewMode] = useState(false)
+  const [currentStep, setCurrentStep] = useState<StepId>(1)
+  const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
@@ -141,6 +160,17 @@ export default function CreateResumeVersionPage() {
   const SelectedTemplate =
     RESUME_TEMPLATES.find((entry) => entry.id === templateId)?.Component ??
     RESUME_TEMPLATES[0].Component
+
+  const goToStep = (id: number) => {
+    if (id <= maxVisitedStep) setCurrentStep(id as StepId)
+  }
+
+  const advance = () => {
+    const next = (currentStep + 1) as StepId
+    if (next > 3) return
+    setCurrentStep(next)
+    setMaxVisitedStep((m) => (next > m ? next : m))
+  }
 
   const handleDownloadPdf = async () => {
     if (!templateRef.current || !structuredResume) return
@@ -288,9 +318,16 @@ export default function CreateResumeVersionPage() {
     }
 
     setIsUploadingResume(true)
+    setIsRenderingSnapshot(true)
+    setStructuredResume(null)
+    setPdfPageImages(null)
+    setCurrentStep(1)
+    setMaxVisitedStep(1)
 
     try {
-      const unstructuredResumeData = await extractPdfText(file)
+      const { text: unstructuredResumeData, images } = await processPdf(file)
+      setPdfPageImages(images)
+      setIsRenderingSnapshot(false)
 
       if (unstructuredResumeData.trim().length < 20) {
         toast.error("Uploaded resume has too little text to structure.")
@@ -314,20 +351,16 @@ export default function CreateResumeVersionPage() {
       const message =
         error instanceof Error ? error.message : "Could not structure resume from uploaded PDF."
       toast.error(message)
+      setPdfPageImages(null)
     } finally {
       setIsUploadingResume(false)
+      setIsRenderingSnapshot(false)
       event.target.value = ""
     }
   }
 
-  const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (!structuredResume) {
-      toast.error("Upload a resume first.")
-      return
-    }
-    toast.success("Structured resume draft saved.")
-  }
+  const canAdvanceFromStep1 = Boolean(structuredResume) && Boolean(pdfPageImages)
+  const canAdvanceFromStep2 = Boolean(structuredResume) && versionName.trim().length > 0
 
   return (
     <div className="space-y-6">
@@ -335,7 +368,7 @@ export default function CreateResumeVersionPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Create Resume Version</h1>
           <p className="text-muted-foreground text-sm">
-            Upload a PDF, structure it from backend, and edit dynamic fields.
+            Upload, edit, and pick a template — then download.
           </p>
         </div>
         <Button variant="outline" asChild>
@@ -343,123 +376,170 @@ export default function CreateResumeVersionPage() {
         </Button>
       </div>
 
-      <Card>
-        <CardContent className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
-          <div>
-            <p className="font-medium">Upload resume PDF</p>
-            <p className="text-muted-foreground text-sm">
-              We extract text and send it to `/resumes/structure` for schema-driven form generation.
-            </p>
-          </div>
-          <div className="flex w-full justify-end sm:w-auto">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/pdf"
-              className="hidden"
-              onChange={handleResumeUpload}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleUploadClick}
-              disabled={isUploadingResume}
-            >
-              {isUploadingResume ? "Uploading..." : "Upload Resume (PDF)"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <Stepper
+        steps={STEPS}
+        current={currentStep}
+        maxVisited={maxVisitedStep}
+        onStepClick={goToStep}
+      />
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-2">
-          <div className="space-y-1">
-            <CardTitle>{isPreviewMode ? "Resume Preview" : "Dynamic Form"}</CardTitle>
-            <CardDescription>
-              {isPreviewMode
-                ? "Live template rendered from your edits."
-                : "Form fields are rendered from backend structured data."}
-            </CardDescription>
-          </div>
-          <ButtonGroup>
-            <Button
-              type="button"
-              size="sm"
-              variant={isPreviewMode ? "outline" : "default"}
-              onClick={() => setIsPreviewMode(false)}
-            >
-              Edit
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={isPreviewMode ? "default" : "outline"}
-              onClick={() => setIsPreviewMode(true)}
-              disabled={!structuredResume}
-            >
-              Preview
-            </Button>
-          </ButtonGroup>
-        </CardHeader>
-        <CardContent>
-          {isPreviewMode ? (
-            !structuredResume ? (
-              <p className="text-muted-foreground text-sm">
-                Upload a PDF to see the resume preview.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                <div className="flex justify-end">
-                  <TemplatePicker value={templateId} onChange={setTemplateId} />
-                </div>
-                <div className="max-h-[720px] overflow-auto rounded-md bg-slate-100 p-4">
-                  <div ref={templateRef}>
-                    <SelectedTemplate data={structuredResume} />
-                  </div>
-                </div>
+      {currentStep === 1 && (
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-medium">Upload resume PDF</p>
+                <p className="text-muted-foreground text-sm">
+                  We extract the text and structure it via the backend.
+                </p>
+              </div>
+              <div className="flex w-full justify-end sm:w-auto">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={handleResumeUpload}
+                />
                 <Button
                   type="button"
-                  className="w-full"
-                  onClick={handleDownloadPdf}
-                  disabled={pdfDownloading}
+                  variant="outline"
+                  onClick={handleUploadClick}
+                  disabled={isUploadingResume}
                 >
-                  <Download />
-                  {pdfDownloading ? "Generating..." : "Download PDF"}
+                  {isUploadingResume ? "Uploading..." : "Upload Resume (PDF)"}
                 </Button>
               </div>
-            )
-          ) : (
-            <form onSubmit={handleSave} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="versionName">Version Name</Label>
-                <Input
-                  id="versionName"
-                  value={versionName}
-                  onChange={(event) => setVersionName(event.target.value)}
-                  placeholder="Imported - Frontend Resume"
-                  required
-                />
-              </div>
+            </CardContent>
+          </Card>
 
-              {!structuredResume ? (
-                <p className="text-muted-foreground text-sm">
-                  Upload a resume to generate fields from backend response.
-                </p>
-              ) : (
-                <div className="max-h-[640px] space-y-4 overflow-auto rounded-md border p-3">
-                  {Object.entries(structuredResume).map(([key, value]) =>
-                    renderNode(key, value, [key], true)
-                  )}
-                </div>
-              )}
-
-              <Button type="submit" className="w-full" disabled={!structuredResume}>
-                Save Draft Version
-              </Button>
-            </form>
+          {(isRenderingSnapshot || pdfPageImages) && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Original Resume</CardTitle>
+                <CardDescription>What you uploaded — for reference.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isRenderingSnapshot && !pdfPageImages ? (
+                  <p className="text-muted-foreground text-sm">Rendering preview…</p>
+                ) : pdfPageImages ? (
+                  <PdfSnapshot images={pdfPageImages} />
+                ) : null}
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
+
+          <div className="flex justify-end">
+            <Button type="button" onClick={advance} disabled={!canAdvanceFromStep1}>
+              Continue to Edit
+              <ArrowRight />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {currentStep === 2 && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Edit Extracted Information</CardTitle>
+              <CardDescription>
+                Adjust the structured fields. These changes flow through to the template preview.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="versionName">Version Name</Label>
+                  <Input
+                    id="versionName"
+                    value={versionName}
+                    onChange={(event) => setVersionName(event.target.value)}
+                    placeholder="Imported - Frontend Resume"
+                    required
+                  />
+                </div>
+
+                {!structuredResume ? (
+                  <p className="text-muted-foreground text-sm">
+                    Upload a resume first.
+                  </p>
+                ) : (
+                  <div className="max-h-[640px] space-y-4 overflow-auto rounded-md border p-3">
+                    {Object.entries(structuredResume).map(([key, value]) =>
+                      renderNode(key, value, [key], true)
+                    )}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex justify-between gap-2">
+            <Button type="button" variant="outline" onClick={() => goToStep(1)}>
+              <ArrowLeft />
+              Back
+            </Button>
+            <Button type="button" onClick={advance} disabled={!canAdvanceFromStep2}>
+              Continue to Preview
+              <ArrowRight />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {currentStep === 3 && (
+        <div className="space-y-6">
+          <div className="flex justify-end">
+            <TemplatePicker value={templateId} onChange={setTemplateId} />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Original</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <PdfSnapshot images={pdfPageImages ?? []} />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">New</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {structuredResume ? (
+                  <div className="max-h-[720px] overflow-auto rounded-md bg-slate-100 p-4">
+                    <div ref={templateRef}>
+                      <SelectedTemplate data={structuredResume} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm">No resume data yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Button
+            type="button"
+            className="w-full"
+            onClick={handleDownloadPdf}
+            disabled={!structuredResume || pdfDownloading}
+          >
+            <Download />
+            {pdfDownloading ? "Generating..." : "Download PDF"}
+          </Button>
+
+          <div className="flex justify-start">
+            <Button type="button" variant="outline" onClick={() => goToStep(2)}>
+              <ArrowLeft />
+              Back to Edit
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
