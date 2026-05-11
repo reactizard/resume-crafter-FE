@@ -6,10 +6,12 @@ import { useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { Stepper } from "./_components/stepper"
@@ -154,6 +156,7 @@ export default function CreateResumeVersionPage() {
   const [currentStep, setCurrentStep] = useState<StepId>(1)
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
+  const [previewTab, setPreviewTab] = useState<"original" | "new">("new")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
 
@@ -323,6 +326,7 @@ export default function CreateResumeVersionPage() {
     setPdfPageImages(null)
     setCurrentStep(1)
     setMaxVisitedStep(1)
+    setPreviewTab("new")
 
     try {
       const { text: unstructuredResumeData, images } = await processPdf(file)
@@ -490,37 +494,55 @@ export default function CreateResumeVersionPage() {
 
       {currentStep === 3 && (
         <div className="space-y-6">
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ButtonGroup>
+              <Button
+                type="button"
+                size="sm"
+                variant={previewTab === "original" ? "default" : "outline"}
+                onClick={() => setPreviewTab("original")}
+              >
+                Original
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={previewTab === "new" ? "default" : "outline"}
+                onClick={() => setPreviewTab("new")}
+              >
+                New
+              </Button>
+            </ButtonGroup>
             <TemplatePicker value={templateId} onChange={setTemplateId} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Original</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <PdfSnapshot images={pdfPageImages ?? []} />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">New</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {structuredResume ? (
-                  <div className="max-h-[720px] overflow-auto rounded-md bg-slate-100 p-4">
-                    <div ref={templateRef}>
-                      <SelectedTemplate data={structuredResume} />
-                    </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                {previewTab === "original" ? "Original" : "New"}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {!structuredResume ? (
+                <p className="text-muted-foreground text-sm">No resume data yet.</p>
+              ) : (
+                <div className="relative">
+                  {previewTab === "original" && <PdfSnapshot images={pdfPageImages ?? []} />}
+                  <div
+                    ref={templateRef}
+                    className={cn(
+                      previewTab === "new"
+                        ? "max-h-[820px] overflow-auto rounded-md bg-slate-100 p-4"
+                        : "pointer-events-none absolute top-0 -left-[10000px] w-[800px] bg-slate-100 p-4"
+                    )}
+                    aria-hidden={previewTab !== "new"}
+                  >
+                    <SelectedTemplate data={structuredResume} />
                   </div>
-                ) : (
-                  <p className="text-muted-foreground text-sm">No resume data yet.</p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <Button
             type="button"
