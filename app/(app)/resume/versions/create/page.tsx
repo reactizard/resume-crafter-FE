@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
+import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { Stepper } from "./_components/stepper"
 import { TemplatePicker } from "./_components/template-picker"
@@ -41,6 +42,8 @@ const STEPS = [
   { id: 3, label: "Template" },
 ]
 
+const SUMMARY_KEY_SET = new Set(["summary", "overview", "objective", "profile", "about"])
+
 function toTitleCase(value: string) {
   return value
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -56,6 +59,21 @@ function isJsonObject(value: JsonValue): value is JsonObject {
 
 function isPrimitiveArray(value: JsonValue[]): value is JsonPrimitive[] {
   return value.every((item) => typeof item !== "object" || item === null)
+}
+
+function getValueAtPath(root: JsonObject, path: (string | number)[]): JsonValue | undefined {
+  let cursor: JsonValue | undefined = root
+  for (const segment of path) {
+    if (cursor == null) return undefined
+    if (typeof segment === "number") {
+      if (!Array.isArray(cursor)) return undefined
+      cursor = cursor[segment]
+    } else {
+      if (typeof cursor !== "object" || Array.isArray(cursor)) return undefined
+      cursor = (cursor as JsonObject)[segment]
+    }
+  }
+  return cursor
 }
 
 function setValueAtPath(
@@ -218,19 +236,39 @@ export default function CreateResumeVersionPage() {
         const textValue = (value as JsonPrimitive[])
           .map((item) => (item == null ? "" : String(item)))
           .join("\n")
+        const lastKey = path[path.length - 1]
+        const rows = Math.max(3, Math.min(10, value.length + 1))
+        const handleArrayTextChange = (next: string) => {
+          const lines = next
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+          updateField(path, lines)
+        }
+
+        if (lastKey === "highlights" && structuredResume) {
+          const parentEntry = getValueAtPath(structuredResume, path.slice(0, -1))
+          return (
+            <div className="space-y-2" key={path.join(".")}>
+              <Label>{toTitleCase(label)}</Label>
+              <EnhanceableTextarea
+                value={textValue}
+                onChange={handleArrayTextChange}
+                kind="highlights"
+                context={{ entry: parentEntry }}
+                rows={rows}
+              />
+            </div>
+          )
+        }
+
         return (
           <div className="space-y-2" key={path.join(".")}>
             <Label>{toTitleCase(label)}</Label>
             <Textarea
               value={textValue}
-              rows={Math.max(3, Math.min(10, value.length + 1))}
-              onChange={(event) => {
-                const next = event.target.value
-                  .split("\n")
-                  .map((line) => line.trim())
-                  .filter(Boolean)
-                updateField(path, next)
-              }}
+              rows={rows}
+              onChange={(event) => handleArrayTextChange(event.target.value)}
             />
           </div>
         )
@@ -287,6 +325,24 @@ export default function CreateResumeVersionPage() {
 
     const primitiveValue = value == null ? "" : String(value)
     const isLongText = primitiveValue.length > 120 || primitiveValue.includes("\n")
+    const lastKey = path[path.length - 1]
+    const isSummary =
+      typeof lastKey === "string" && SUMMARY_KEY_SET.has(lastKey) && structuredResume !== null
+
+    if (isSummary && structuredResume) {
+      return (
+        <div className="space-y-2" key={path.join(".")}>
+          <Label>{toTitleCase(label)}</Label>
+          <EnhanceableTextarea
+            value={primitiveValue}
+            onChange={(next) => updateField(path, next)}
+            kind="summary"
+            context={{ resumeData: structuredResume }}
+            rows={5}
+          />
+        </div>
+      )
+    }
 
     return (
       <div className="space-y-2" key={path.join(".")}>
