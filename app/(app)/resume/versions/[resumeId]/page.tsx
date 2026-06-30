@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate } from "@/lib/date"
 import { resumeService, type Resume, type ResumeVersion } from "@/services/resume.service"
+import { VersionCompare } from "./_components/version-compare"
 import { VersionTimeline } from "./_components/version-timeline"
 
 export default function ResumeDetailPage() {
@@ -86,6 +87,7 @@ export default function ResumeDetailPage() {
           >
             <RefreshCw className={isLoading ? "animate-spin" : undefined} />
           </Button>
+          {!isLoading && !error && <VersionCompare versions={versions} />}
           <Button asChild>
             <Link href="/resume/versions/create">
               <Plus />
