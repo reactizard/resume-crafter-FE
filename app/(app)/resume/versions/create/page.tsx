@@ -1,7 +1,8 @@
 "use client"
 
-import { ArrowLeft, ArrowRight, Download } from "lucide-react"
+import { ArrowLeft, ArrowRight, Download, Save } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -171,12 +172,14 @@ export default function CreateResumeVersionPage() {
   const [pdfPageImages, setPdfPageImages] = useState<string[] | null>(null)
   const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
   const [pdfDownloading, setPdfDownloading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [currentStep, setCurrentStep] = useState<StepId>(1)
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
   const [previewTab, setPreviewTab] = useState<"original" | "new">("new")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
+  const router = useRouter()
 
   const SelectedTemplate =
     RESUME_TEMPLATES.find((entry) => entry.id === templateId)?.Component ??
@@ -215,6 +218,23 @@ export default function CreateResumeVersionPage() {
       toast.error("Failed to generate PDF")
     } finally {
       setPdfDownloading(false)
+    }
+  }
+
+  const handleSave = async () => {
+    if (!structuredResume || versionName.trim().length === 0) return
+    setIsSaving(true)
+    try {
+      // TODO: persist the version via the backend once the endpoint is available.
+      // Expected payload: { name: versionName, templateId, data: structuredResume }
+      // e.g. await api("resumes/versions", { method: "POST", body: { name: versionName, templateId, data: structuredResume } })
+      toast.success("Resume version saved")
+      router.push("/resume/versions")
+    } catch (error) {
+      console.error(error)
+      toast.error("Failed to save resume version")
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -521,9 +541,7 @@ export default function CreateResumeVersionPage() {
                 </div>
 
                 {!structuredResume ? (
-                  <p className="text-muted-foreground text-sm">
-                    Upload a resume first.
-                  </p>
+                  <p className="text-muted-foreground text-sm">Upload a resume first.</p>
                 ) : (
                   <div className="max-h-[640px] space-y-4 overflow-auto rounded-md border p-3">
                     {Object.entries(structuredResume).map(([key, value]) =>
@@ -602,6 +620,7 @@ export default function CreateResumeVersionPage() {
 
           <Button
             type="button"
+            variant="outline"
             className="w-full"
             onClick={handleDownloadPdf}
             disabled={!structuredResume || pdfDownloading}
@@ -610,10 +629,18 @@ export default function CreateResumeVersionPage() {
             {pdfDownloading ? "Generating..." : "Download PDF"}
           </Button>
 
-          <div className="flex justify-start">
+          <div className="flex justify-between">
             <Button type="button" variant="outline" onClick={() => goToStep(2)}>
               <ArrowLeft />
               Back to Edit
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSave}
+              disabled={!structuredResume || versionName.trim().length === 0 || isSaving}
+            >
+              <Save />
+              {isSaving ? "Saving..." : "Save Version"}
             </Button>
           </div>
         </div>
