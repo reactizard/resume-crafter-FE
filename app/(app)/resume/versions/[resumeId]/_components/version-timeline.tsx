@@ -1,12 +1,26 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { Clock, GitCommitVertical } from "lucide-react"
+import { Briefcase, Clock, FolderGit2, GraduationCap, PencilLine, Wrench } from "lucide-react"
+import type { ComponentType } from "react"
 
 import { BorderBeam } from "@/components/ui/border-beam"
 import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import type { ResumeVersion } from "@/services/resume.service"
+import {
+  deriveChangeSummary,
+  deriveChips,
+  readStats,
+  type ContentChip,
+} from "./resume-data"
+
+const CHIP_ICON: Record<ContentChip["key"], ComponentType<{ className?: string }>> = {
+  roles: Briefcase,
+  skills: Wrench,
+  projects: FolderGit2,
+  education: GraduationCap,
+}
 
 function relativeTime(value: string) {
   try {
@@ -28,6 +42,13 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
       <div className="space-y-4">
         {versions.map((version, index) => {
           const isLatest = index === 0
+          const previous = versions[index + 1]?.resumeData ?? null
+          const stats = readStats(version.resumeData)
+          const chips = deriveChips(stats)
+          const summary = version.changeSummary
+            ? version.changeSummary
+            : deriveChangeSummary(version.resumeData, previous)
+          const isDerivedSummary = !version.changeSummary
 
           return (
             <div key={version.id} className="relative flex gap-4">
@@ -64,12 +85,6 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <GitCommitVertical
-                      className={cn(
-                        "size-4",
-                        isLatest ? "text-primary" : "text-muted-foreground"
-                      )}
-                    />
                     <h3 className="font-semibold">Version {version.versionNumber}</h3>
                     {isLatest && (
                       <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
@@ -87,14 +102,36 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
                   </span>
                 </div>
 
-                <p
+                {stats.name && (
+                  <p className="text-muted-foreground mt-1 text-xs">{stats.name}</p>
+                )}
+
+                <div
                   className={cn(
-                    "mt-2.5 text-sm leading-relaxed",
-                    version.changeSummary ? "text-foreground/80" : "text-muted-foreground italic"
+                    "mt-2.5 flex items-start gap-2 text-sm leading-relaxed",
+                    isDerivedSummary ? "text-muted-foreground" : "text-foreground/80"
                   )}
                 >
-                  {version.changeSummary || "No change summary"}
-                </p>
+                  <PencilLine className="mt-0.5 size-3.5 shrink-0 opacity-60" />
+                  <span className={cn(isDerivedSummary && "italic")}>{summary}</span>
+                </div>
+
+                {chips.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {chips.map((chip) => {
+                      const Icon = CHIP_ICON[chip.key]
+                      return (
+                        <span
+                          key={chip.key}
+                          className="bg-muted/60 text-muted-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
+                        >
+                          <Icon className="size-3" />
+                          {chip.label}
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )
