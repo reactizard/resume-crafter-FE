@@ -1,0 +1,78 @@
+import { api } from "./api"
+
+export interface Resume {
+  id: string
+  userId: string
+  title: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ResumeVersion {
+  id: string
+  userId: string
+  resumeId: string
+  versionNumber: number
+  resumeData: Record<string, unknown>
+  changeSummary: string
+  createdAt: string
+  updatedAt: string
+}
+
+interface ListEnvelope<T> {
+  status: string
+  results: number
+  data: T[]
+}
+
+interface CreateResumeEnvelope {
+  status: string
+  data: { resume: Resume }
+}
+
+interface CreateVersionEnvelope {
+  status: string
+  data: ResumeVersion
+}
+
+export interface CreateResumePayload {
+  title: string
+}
+
+export interface CreateResumeVersionPayload {
+  resumeData: Record<string, unknown>
+  changeSummary?: string
+}
+
+export const resumeService = {
+  listResumes: async (): Promise<Resume[]> => {
+    const response = await api<ListEnvelope<Resume>>("resumes", { method: "GET" })
+    return response.data ?? []
+  },
+
+  createResume: async (payload: CreateResumePayload): Promise<Resume> => {
+    const response = await api<CreateResumeEnvelope>("resumes", {
+      method: "POST",
+      body: payload,
+    })
+    return response.data.resume
+  },
+
+  listResumeVersions: async (resumeId: string): Promise<ResumeVersion[]> => {
+    const response = await api<ListEnvelope<ResumeVersion>>(`resumes/${resumeId}/versions`, {
+      method: "GET",
+    })
+    return response.data ?? []
+  },
+
+  createResumeVersion: async (
+    resumeId: string,
+    payload: CreateResumeVersionPayload
+  ): Promise<ResumeVersion> => {
+    const response = await api<CreateVersionEnvelope>(`resumes/${resumeId}/versions`, {
+      method: "POST",
+      body: payload,
+    })
+    return response.data
+  },
+}
