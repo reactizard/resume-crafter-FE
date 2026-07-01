@@ -83,37 +83,46 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
                   />
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold">Version {version.versionNumber}</h3>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-2">
+                    <PencilLine
+                      className={cn(
+                        "mt-0.5 size-4 shrink-0",
+                        isDerivedSummary ? "opacity-50" : "text-primary opacity-80"
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "leading-snug",
+                          isDerivedSummary
+                            ? "text-muted-foreground italic"
+                            : "text-foreground font-medium"
+                        )}
+                      >
+                        {summary}
+                      </p>
+                      {stats.name && (
+                        <p className="text-muted-foreground mt-0.5 text-xs">{stats.name}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
                     {isLatest && (
                       <span className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
                         <span className="bg-primary size-1.5 animate-pulse rounded-full" />
                         Current
                       </span>
                     )}
+                    <span
+                      className="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap"
+                      title={formatDate(version.createdAt)}
+                    >
+                      <Clock className="size-3.5" />
+                      {relativeTime(version.createdAt)}
+                    </span>
                   </div>
-                  <span
-                    className="text-muted-foreground flex items-center gap-1.5 text-xs"
-                    title={formatDate(version.createdAt)}
-                  >
-                    <Clock className="size-3.5" />
-                    {relativeTime(version.createdAt)}
-                  </span>
-                </div>
-
-                {stats.name && (
-                  <p className="text-muted-foreground mt-1 text-xs">{stats.name}</p>
-                )}
-
-                <div
-                  className={cn(
-                    "mt-2.5 flex items-start gap-2 text-sm leading-relaxed",
-                    isDerivedSummary ? "text-muted-foreground" : "text-foreground/80"
-                  )}
-                >
-                  <PencilLine className="mt-0.5 size-3.5 shrink-0 opacity-60" />
-                  <span className={cn(isDerivedSummary && "italic")}>{summary}</span>
                 </div>
 
                 {chips.length > 0 && (
