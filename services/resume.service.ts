@@ -6,6 +6,7 @@ export interface Resume {
   title: string
   createdAt: string
   updatedAt: string
+  _count?: { versions: number }
 }
 
 export interface ResumeVersion {

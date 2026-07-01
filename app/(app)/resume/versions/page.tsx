@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowRight, Clock, FileText, GitCompareArrows, Plus, RefreshCw } from "lucide-react"
+import { ArrowRight, Clock, FileText, GitCompareArrows, Layers, Plus, RefreshCw } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -101,6 +101,12 @@ function ResumeCard({ resume }: { resume: Resume }) {
             Updated {formatDate(resume.updatedAt)}
           </p>
         </div>
+        {resume._count && (
+          <span className="bg-muted text-muted-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium">
+            <Layers className="size-3" />
+            {resume._count.versions} {resume._count.versions === 1 ? "version" : "versions"}
+          </span>
+        )}
       </div>
 
       <Separator />
