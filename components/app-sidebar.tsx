@@ -12,7 +12,7 @@ import {
   User2,
 } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -78,8 +78,14 @@ function isParent(item: Item): item is Item & {
   return "children" in item && Array.isArray(item.children) && item.children.length > 0
 }
 
+function useIsActive() {
+  const pathname = usePathname()
+  return (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+}
+
 export function AppSidebar() {
   const router = useRouter()
+  const isActive = useIsActive()
   const [openKey, setOpenKey] = useState<string | null>("Resume Crafter")
   const [isMounted, setIsMounted] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -116,6 +122,7 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       onClick={() => setOpenKey((k) => (k === item.title ? null : item.title))}
+                      isActive={openKey !== item.title && item.children.some((c) => isActive(c.url))}
                       className="cursor-pointer"
                     >
                       <item.icon />
@@ -130,7 +137,7 @@ export function AppSidebar() {
                       <SidebarMenuSub>
                         {item.children.map((child) => (
                           <SidebarMenuSubItem key={child.title}>
-                            <SidebarMenuSubButton asChild>
+                            <SidebarMenuSubButton asChild isActive={isActive(child.url)}>
                               <Link href={child.url}>
                                 {"icon" in child && child.icon ? (
                                   <child.icon className="size-4 shrink-0" />
@@ -145,7 +152,7 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 ) : (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)}>
                       <Link href={item.url}>
                         <item.icon />
                         <span>{item.title}</span>
