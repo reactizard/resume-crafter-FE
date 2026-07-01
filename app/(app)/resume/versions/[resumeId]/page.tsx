@@ -89,7 +89,7 @@ export default function ResumeDetailPage() {
           </Button>
           {!isLoading && !error && <VersionCompare versions={versions} />}
           <Button asChild>
-            <Link href="/resume/versions/create">
+            <Link href={`/resume/versions/create?resumeId=${resumeId}`}>
               <Plus />
               New Version
             </Link>
@@ -102,7 +102,7 @@ export default function ResumeDetailPage() {
       ) : error ? (
         <ErrorState onRetry={load} />
       ) : versions.length === 0 ? (
-        <EmptyState />
+        <EmptyState resumeId={resumeId} />
       ) : (
         <VersionTimeline versions={versions} />
       )}
@@ -126,7 +126,7 @@ function TimelineSkeleton() {
   )
 }
 
-function EmptyState() {
+function EmptyState({ resumeId }: { resumeId: string }) {
   return (
     <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
       <div className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
@@ -139,7 +139,7 @@ function EmptyState() {
         </p>
       </div>
       <Button asChild className="mt-2">
-        <Link href="/resume/versions/create">
+        <Link href={`/resume/versions/create?resumeId=${resumeId}`}>
           <Plus />
           New Version
         </Link>

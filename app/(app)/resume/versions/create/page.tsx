@@ -18,8 +18,8 @@ import {
   Wrench,
 } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useMemo, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -30,6 +30,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
+import { resumeService } from "@/services/resume.service"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { Stepper } from "./_components/stepper"
@@ -72,6 +73,18 @@ function toTitleCase(value: string) {
 
 function isJsonObject(value: JsonValue): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function guessCandidateName(data: JsonObject): string {
+  const lookup = new Map(Object.keys(data).map((key) => [key.toLowerCase(), key]))
+  for (const candidate of ["name", "fullname", "fullName"]) {
+    const actual = lookup.get(candidate.toLowerCase())
+    if (actual && typeof data[actual] === "string") {
+      const text = (data[actual] as string).trim()
+      if (text) return text
+    }
+  }
+  return ""
 }
 
 const BASICS_SECTION_ID = "__basics__"
@@ -219,9 +232,14 @@ async function processPdf(file: File): Promise<{ text: string; images: string[] 
   return { text: pageTexts.join("\n"), images: pageImages }
 }
 
-export default function CreateResumeVersionPage() {
+function CreateResumeVersionContent() {
+  const searchParams = useSearchParams()
+  const resumeId = searchParams.get("resumeId")
+  const isNewResume = !resumeId
+
   const [isUploadingResume, setIsUploadingResume] = useState(false)
-  const [versionName, setVersionName] = useState("")
+  const [title, setTitle] = useState("")
+  const [changeSummary, setChangeSummary] = useState("")
   const [structuredResume, setStructuredResume] = useState<JsonObject | null>(null)
   const [pdfPageImages, setPdfPageImages] = useState<string[] | null>(null)
   const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
@@ -263,7 +281,7 @@ export default function CreateResumeVersionPage() {
     setPdfDownloading(true)
     try {
       const html2pdf = (await import("html2pdf.js")).default
-      const filename = `${(versionName || "resume").replace(/\s+/g, "_")}.pdf`
+      const filename = `${(title || "resume").replace(/\s+/g, "_")}.pdf`
       await html2pdf()
         .from(templateRef.current)
         .set({
@@ -284,17 +302,31 @@ export default function CreateResumeVersionPage() {
   }
 
   const handleSave = async () => {
-    if (!structuredResume || versionName.trim().length === 0) return
+    if (!structuredResume) return
+    if (isNewResume && title.trim().length === 0) {
+      toast.error("Add a resume title before saving.")
+      return
+    }
+
     setIsSaving(true)
     try {
-      // TODO: persist the version via the backend once the endpoint is available.
-      // Expected payload: { name: versionName, templateId, data: structuredResume }
-      // e.g. await api("resumes/versions", { method: "POST", body: { name: versionName, templateId, data: structuredResume } })
-      toast.success("Resume version saved")
-      router.push("/resume/versions")
+      let targetResumeId = resumeId
+      if (!targetResumeId) {
+        const resume = await resumeService.createResume({ title: title.trim() })
+        targetResumeId = resume.id
+      }
+
+      await resumeService.createResumeVersion(targetResumeId, {
+        resumeData: structuredResume as Record<string, unknown>,
+        changeSummary: changeSummary.trim() || undefined,
+      })
+
+      toast.success(isNewResume ? "Resume created" : "New version saved")
+      router.push(`/resume/versions/${targetResumeId}`)
     } catch (error) {
-      console.error(error)
-      toast.error("Failed to save resume version")
+      const message =
+        error instanceof Error ? error.message : "Failed to save resume version."
+      toast.error(message)
     } finally {
       setIsSaving(false)
     }
@@ -508,7 +540,10 @@ export default function CreateResumeVersionPage() {
       }
 
       setStructuredResume(response.data)
-      setVersionName((prev) => prev || `Imported - ${file.name.replace(/\.pdf$/i, "")}`)
+      setTitle(
+        (prev) =>
+          prev || guessCandidateName(response.data) || file.name.replace(/\.pdf$/i, "")
+      )
       toast.success("Resume structured from backend response.")
     } catch (error) {
       const message =
@@ -523,19 +558,24 @@ export default function CreateResumeVersionPage() {
   }
 
   const canAdvanceFromStep1 = Boolean(structuredResume) && Boolean(pdfPageImages)
-  const canAdvanceFromStep2 = Boolean(structuredResume) && versionName.trim().length > 0
+  const canAdvanceFromStep2 =
+    Boolean(structuredResume) && (!isNewResume || title.trim().length > 0)
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Create Resume Version</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {isNewResume ? "Create Resume" : "New Version"}
+          </h1>
           <p className="text-muted-foreground text-sm">
-            Upload, edit, and pick a template — then download.
+            Upload, edit, and pick a template — then save.
           </p>
         </div>
         <Button variant="outline" asChild>
-          <Link href="/resume/versions">Back to Versions</Link>
+          <Link href={resumeId ? `/resume/versions/${resumeId}` : "/resume/versions"}>
+            {resumeId ? "Back to Resume" : "Back to Versions"}
+          </Link>
         </Button>
       </div>
 
@@ -610,16 +650,32 @@ export default function CreateResumeVersionPage() {
             </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="versionName">Version Name</Label>
-            <Input
-              id="versionName"
-              value={versionName}
-              onChange={(event) => setVersionName(event.target.value)}
-              placeholder="Imported - Frontend Resume"
-              required
-            />
-          </div>
+          {isNewResume ? (
+            <div className="space-y-2">
+              <Label htmlFor="resumeTitle">Resume Title</Label>
+              <Input
+                id="resumeTitle"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Frontend Engineer Resume"
+                required
+              />
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Label htmlFor="changeSummary">Change Summary</Label>
+              <Input
+                id="changeSummary"
+                value={changeSummary}
+                onChange={(event) => setChangeSummary(event.target.value)}
+                placeholder="What changed in this version? (optional)"
+                maxLength={150}
+              />
+              <p className="text-muted-foreground text-xs">
+                Optional — leave blank and we&apos;ll summarize the changes for you.
+              </p>
+            </div>
+          )}
 
           {!structuredResume ? (
             <p className="text-muted-foreground text-sm">Upload a resume first.</p>
@@ -737,7 +793,7 @@ export default function CreateResumeVersionPage() {
             {pdfDownloading ? "Generating..." : "Download PDF"}
           </Button>
 
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-2">
             <Button type="button" variant="outline" onClick={() => goToStep(2)}>
               <ArrowLeft />
               Back to Edit
@@ -745,14 +801,28 @@ export default function CreateResumeVersionPage() {
             <Button
               type="button"
               onClick={handleSave}
-              disabled={!structuredResume || versionName.trim().length === 0 || isSaving}
+              disabled={
+                !structuredResume || isSaving || (isNewResume && title.trim().length === 0)
+              }
             >
               <Save />
-              {isSaving ? "Saving..." : "Save Version"}
+              {isSaving
+                ? "Saving..."
+                : isNewResume
+                  ? "Create Resume"
+                  : "Save Version"}
             </Button>
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+export default function CreateResumeVersionPage() {
+  return (
+    <Suspense fallback={null}>
+      <CreateResumeVersionContent />
+    </Suspense>
   )
 }
