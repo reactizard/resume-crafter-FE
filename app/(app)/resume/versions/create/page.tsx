@@ -1,9 +1,25 @@
 "use client"
 
-import { ArrowLeft, ArrowRight, Download, Save } from "lucide-react"
+import {
+  ArrowLeft,
+  ArrowRight,
+  BadgeCheck,
+  Briefcase,
+  Download,
+  FileText,
+  FolderGit2,
+  GraduationCap,
+  Languages,
+  Link2,
+  type LucideIcon,
+  ScrollText,
+  Save,
+  User,
+  Wrench,
+} from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useRef, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -56,6 +72,44 @@ function toTitleCase(value: string) {
 
 function isJsonObject(value: JsonValue): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+const BASICS_SECTION_ID = "__basics__"
+
+type EditSection = { id: string; label: string; kind: "basics" | "field" }
+
+function buildEditSections(data: JsonObject): EditSection[] {
+  const sections: EditSection[] = []
+  let hasBasics = false
+
+  for (const [key, value] of Object.entries(data)) {
+    const isContainer = typeof value === "object" && value !== null
+    if (isContainer) {
+      sections.push({ id: key, label: toTitleCase(key), kind: "field" })
+    } else {
+      hasBasics = true
+    }
+  }
+
+  if (hasBasics) {
+    sections.unshift({ id: BASICS_SECTION_ID, label: "Basics", kind: "basics" })
+  }
+
+  return sections
+}
+
+function getSectionIcon(id: string): LucideIcon {
+  const key = id.toLowerCase()
+  if (key === BASICS_SECTION_ID || /basic|personal|contact|info|detail/.test(key)) return User
+  if (/summary|about|objective|overview|profile/.test(key)) return ScrollText
+  if (/experience|work|employ|history/.test(key)) return Briefcase
+  if (/education|school|academic|degree/.test(key)) return GraduationCap
+  if (/skill|tech|competen/.test(key)) return Wrench
+  if (/project/.test(key)) return FolderGit2
+  if (/certificat|licens|award/.test(key)) return BadgeCheck
+  if (/language/.test(key)) return Languages
+  if (/link|social|website|url/.test(key)) return Link2
+  return FileText
 }
 
 function isPrimitiveArray(value: JsonValue[]): value is JsonPrimitive[] {
@@ -177,9 +231,17 @@ export default function CreateResumeVersionPage() {
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
   const [previewTab, setPreviewTab] = useState<"original" | "new">("new")
+  const [activeSectionId, setActiveSectionId] = useState<string>("")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+
+  const editSections = useMemo(
+    () => (structuredResume ? buildEditSections(structuredResume) : []),
+    [structuredResume]
+  )
+  const activeSection =
+    editSections.find((section) => section.id === activeSectionId) ?? editSections[0] ?? null
 
   const SelectedTemplate =
     RESUME_TEMPLATES.find((entry) => entry.id === templateId)?.Component ??
@@ -249,7 +311,8 @@ export default function CreateResumeVersionPage() {
     label: string,
     value: JsonValue,
     path: (string | number)[],
-    topLevel = false
+    topLevel = false,
+    hideOwnLabel = false
   ): React.ReactNode => {
     if (Array.isArray(value)) {
       if (value.length === 0 || isPrimitiveArray(value)) {
@@ -270,7 +333,7 @@ export default function CreateResumeVersionPage() {
           const parentEntry = getValueAtPath(structuredResume, path.slice(0, -1))
           return (
             <div className="space-y-2" key={path.join(".")}>
-              <Label>{toTitleCase(label)}</Label>
+              {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
               <EnhanceableTextarea
                 value={textValue}
                 onChange={handleArrayTextChange}
@@ -284,7 +347,7 @@ export default function CreateResumeVersionPage() {
 
         return (
           <div className="space-y-2" key={path.join(".")}>
-            <Label>{toTitleCase(label)}</Label>
+            {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
             <Textarea
               value={textValue}
               rows={rows}
@@ -296,7 +359,7 @@ export default function CreateResumeVersionPage() {
 
       return (
         <div className="space-y-3" key={path.join(".")}>
-          <Label>{toTitleCase(label)}</Label>
+          {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
           {value.map((item, index) => (
             <div key={`${path.join(".")}.${index}`} className="rounded-md border p-3">
               {isJsonObject(item) ? (
@@ -381,6 +444,26 @@ export default function CreateResumeVersionPage() {
         )}
       </div>
     )
+  }
+
+  const renderSectionBody = (section: EditSection): React.ReactNode => {
+    if (!structuredResume) return null
+
+    if (section.kind === "basics") {
+      return Object.entries(structuredResume)
+        .filter(([, value]) => typeof value !== "object" || value === null)
+        .map(([key, value]) => renderNode(key, value, [key]))
+    }
+
+    const value = structuredResume[section.id]
+    if (isJsonObject(value)) {
+      return Object.entries(value).map(([childKey, childValue]) =>
+        renderNode(childKey, childValue, [section.id, childKey])
+      )
+    }
+
+    // Array (or fallback) section: hide the inner label since the panel header shows it.
+    return renderNode(section.label, value, [section.id], false, true)
   }
 
   const handleUploadClick = () => {
@@ -520,38 +603,63 @@ export default function CreateResumeVersionPage() {
 
       {currentStep === 2 && (
         <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Edit Extracted Information</CardTitle>
-              <CardDescription>
-                Adjust the structured fields. These changes flow through to the template preview.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="versionName">Version Name</Label>
-                  <Input
-                    id="versionName"
-                    value={versionName}
-                    onChange={(event) => setVersionName(event.target.value)}
-                    placeholder="Imported - Frontend Resume"
-                    required
-                  />
-                </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Edit Extracted Information</h2>
+            <p className="text-muted-foreground text-sm">
+              Adjust the structured fields. Changes flow through to the template preview.
+            </p>
+          </div>
 
-                {!structuredResume ? (
-                  <p className="text-muted-foreground text-sm">Upload a resume first.</p>
-                ) : (
-                  <div className="max-h-[640px] space-y-4 overflow-auto rounded-md border p-3">
-                    {Object.entries(structuredResume).map(([key, value]) =>
-                      renderNode(key, value, [key], true)
-                    )}
-                  </div>
-                )}
+          <div className="space-y-2">
+            <Label htmlFor="versionName">Version Name</Label>
+            <Input
+              id="versionName"
+              value={versionName}
+              onChange={(event) => setVersionName(event.target.value)}
+              placeholder="Imported - Frontend Resume"
+              required
+            />
+          </div>
+
+          {!structuredResume ? (
+            <p className="text-muted-foreground text-sm">Upload a resume first.</p>
+          ) : editSections.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No fields to edit.</p>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-[220px_1fr]">
+              <nav className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
+                {editSections.map((section) => {
+                  const Icon = getSectionIcon(section.id)
+                  const isActive = section.id === activeSection?.id
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => setActiveSectionId(section.id)}
+                      className={cn(
+                        "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors md:w-full",
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      <span className="truncate">{section.label}</span>
+                    </button>
+                  )
+                })}
+              </nav>
+
+              <div className="rounded-xl border">
+                <div className="border-b px-5 py-3">
+                  <h3 className="font-semibold">{activeSection?.label}</h3>
+                </div>
+                <div className="max-h-[600px] space-y-4 overflow-auto p-5">
+                  {activeSection && renderSectionBody(activeSection)}
+                </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          )}
 
           <div className="flex justify-between gap-2">
             <Button type="button" variant="outline" onClick={() => goToStep(1)}>
