@@ -259,7 +259,6 @@ function CreateResumeVersionContent() {
   const [previewTab, setPreviewTab] = useState<"original" | "new" | "changes">("new")
   const [activeSectionId, setActiveSectionId] = useState<string>("")
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const templateRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
 
   // Prefill mode: load an existing version to edit into a new one (skips Upload).
@@ -325,21 +324,24 @@ function CreateResumeVersionContent() {
   }
 
   const handleDownloadPdf = async () => {
-    if (!templateRef.current || !structuredResume) return
+    if (!structuredResume) return
     setPdfDownloading(true)
     try {
-      const html2pdf = (await import("html2pdf.js")).default
-      const filename = `${(title || "resume").replace(/\s+/g, "_")}.pdf`
-      await html2pdf()
-        .from(templateRef.current)
-        .set({
-          margin: [10, 10, 10, 10],
-          filename,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        })
-        .save()
+      // Vector PDF via @react-pdf/renderer — selectable text + real multipage.
+      // Minimal is the only PDF template for now; other picks fall back to it.
+      const [{ pdf }, { MinimalPdfDocument }] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("./_components/templates/minimal-pdf"),
+      ])
+      const blob = await pdf(<MinimalPdfDocument data={structuredResume} />).toBlob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${(title || "resume").replace(/\s+/g, "_")}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
       toast.success("PDF downloaded")
     } catch (error) {
       console.error(error)
@@ -852,28 +854,19 @@ function CreateResumeVersionContent() {
             <CardContent>
               {!structuredResume ? (
                 <p className="text-muted-foreground text-sm">No resume data yet.</p>
+              ) : previewTab === "original" ? (
+                <PdfSnapshot images={pdfPageImages ?? []} />
+              ) : previewTab === "changes" ? (
+                changeGroups.length > 0 ? (
+                  <DiffList groups={changeGroups} />
+                ) : (
+                  <p className="text-muted-foreground text-sm">
+                    No changes yet — edit a field to see the difference.
+                  </p>
+                )
               ) : (
-                <div className="relative">
-                  {previewTab === "original" && <PdfSnapshot images={pdfPageImages ?? []} />}
-                  {previewTab === "changes" &&
-                    (changeGroups.length > 0 ? (
-                      <DiffList groups={changeGroups} />
-                    ) : (
-                      <p className="text-muted-foreground text-sm">
-                        No changes yet — edit a field to see the difference.
-                      </p>
-                    ))}
-                  <div
-                    ref={templateRef}
-                    className={cn(
-                      previewTab === "new"
-                        ? "max-h-[820px] overflow-auto rounded-md bg-slate-100 p-4"
-                        : "pointer-events-none absolute top-0 -left-[10000px] w-[800px] bg-slate-100 p-4"
-                    )}
-                    aria-hidden={previewTab !== "new"}
-                  >
-                    <SelectedTemplate data={structuredResume} />
-                  </div>
+                <div className="max-h-[820px] overflow-auto rounded-md bg-[#f1f5f9] p-4 text-[#0f172a]">
+                  <SelectedTemplate data={structuredResume} />
                 </div>
               )}
             </CardContent>
