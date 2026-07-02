@@ -53,7 +53,7 @@ const LINK_DOMAIN_LABELS: Array<[RegExp, string]> = [
   [/dev\.to/i, "Dev.to"],
   [/stackoverflow\.com/i, "Stack Overflow"],
 ]
-const STANDALONE_LINK_KEYS: Array<[string, string]> = [
+export const STANDALONE_LINK_KEYS: Array<[string, string]> = [
   ["linkedin", "LinkedIn"],
   ["github", "GitHub"],
   ["portfolio", "Portfolio"],

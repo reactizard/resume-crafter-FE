@@ -1,4 +1,5 @@
 import { Document, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer"
+import type { ReactElement } from "react"
 
 import {
   KNOWN_KEYS,
@@ -30,25 +31,24 @@ const styles = StyleSheet.create({
     fontFamily: "Helvetica-Bold",
     textAlign: "center",
     color: ACCENT,
+    marginBottom: 5,
   },
-  meta: {
+  contact: {
     fontSize: 9,
     textAlign: "center",
     color: "#334155",
-    marginTop: 3,
+    marginTop: 2,
   },
-  links: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    marginTop: 3,
+  linksLine: {
     fontSize: 9,
+    textAlign: "center",
+    marginTop: 3,
   },
   link: {
     color: ACCENT,
     textDecoration: "underline",
   },
-  linkSep: {
+  sep: {
     color: "#94a3b8",
   },
   hr: {
@@ -160,8 +160,17 @@ export function MinimalPdfDocument({ data }: { data: Record<string, unknown> }) 
     ([key, value]) => !KNOWN_KEYS.has(key) && !isEmpty(value)
   )
 
-  const meta = [location, email, phone].filter(Boolean).join("  |  ")
-  const showHeader = Boolean(name || meta || links.length > 0)
+  const contactParts = [
+    location ? <Text key="loc">{location}</Text> : null,
+    email ? (
+      <Link key="email" src={`mailto:${email}`} style={styles.link}>
+        {email}
+      </Link>
+    ) : null,
+    phone ? <Text key="phone">{phone}</Text> : null,
+  ].filter((part): part is ReactElement => part !== null)
+
+  const showHeader = Boolean(name || contactParts.length > 0 || links.length > 0)
 
   return (
     <Document>
@@ -169,18 +178,27 @@ export function MinimalPdfDocument({ data }: { data: Record<string, unknown> }) 
         {showHeader && (
           <View>
             {name && <Text style={styles.name}>{name}</Text>}
-            {meta && <Text style={styles.meta}>{meta}</Text>}
+            {contactParts.length > 0 && (
+              <Text style={styles.contact}>
+                {contactParts.map((part, index) => (
+                  <Text key={index}>
+                    {index > 0 && <Text style={styles.sep}> | </Text>}
+                    {part}
+                  </Text>
+                ))}
+              </Text>
+            )}
             {links.length > 0 && (
-              <View style={styles.links}>
+              <Text style={styles.linksLine}>
                 {links.map((entry, index) => (
                   <Text key={`${entry.url}-${index}`}>
-                    {index > 0 && <Text style={styles.linkSep}> | </Text>}
+                    {index > 0 && <Text style={styles.sep}> | </Text>}
                     <Link src={entry.url} style={styles.link}>
                       {entry.label}
                     </Link>
                   </Text>
                 ))}
-              </View>
+              </Text>
             )}
             <View style={styles.hr} />
           </View>

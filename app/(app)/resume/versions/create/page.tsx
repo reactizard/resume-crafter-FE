@@ -12,9 +12,11 @@ import {
   Languages,
   Link2,
   type LucideIcon,
+  Plus,
   RefreshCw,
   ScrollText,
   Save,
+  Trash2,
   User,
   Wrench,
 } from "lucide-react"
@@ -43,6 +45,7 @@ import {
   RESUME_TEMPLATES,
   type ResumeTemplateId,
 } from "./_components/templates"
+import { getLinks, STANDALONE_LINK_KEYS } from "./_components/templates/utils"
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue = JsonPrimitive | JsonObject | JsonValue[]
@@ -90,26 +93,84 @@ function guessCandidateName(data: JsonObject): string {
   return ""
 }
 
+// Contact fields the Basics form owns. Name/email are read by exact key in the
+// templates; phone/location are alias-aware but we still normalize to canonical.
+const NAME_KEYS = ["name", "fullName", "fullname"]
+const EMAIL_KEYS = ["email"]
+const PHONE_KEYS = ["phone", "mobile", "tel"]
+const LOCATION_KEYS = ["location", "address", "city"]
+
+const BASICS_HANDLED_KEYS = new Set<string>([
+  "name",
+  "email",
+  "phone",
+  "location",
+  "links",
+  ...NAME_KEYS,
+  ...EMAIL_KEYS,
+  ...PHONE_KEYS,
+  ...LOCATION_KEYS,
+  ...STANDALONE_LINK_KEYS.map(([key]) => key),
+])
+
+// Fold alias keys (fullName, mobile, city, …) into the canonical key so the
+// Basics form and templates have a single source of truth.
+function migrateToCanonical(data: JsonObject, canonical: string, candidates: string[]) {
+  const existing = typeof data[canonical] === "string" ? (data[canonical] as string).trim() : ""
+  if (!existing) {
+    for (const key of candidates) {
+      if (key === canonical) continue
+      const value = data[key]
+      if (typeof value === "string" && value.trim()) {
+        data[canonical] = value
+        break
+      }
+    }
+  }
+  for (const key of candidates) {
+    if (key !== canonical && key in data) delete data[key]
+  }
+}
+
+// Normalize contact info from arbitrary parser output into canonical keys so the
+// header always has editable, template-readable Name / Email / Phone / Location /
+// links, regardless of how the AI keyed them.
+function normalizeContactData(data: JsonObject): JsonObject {
+  const next: JsonObject = structuredClone(data)
+
+  migrateToCanonical(next, "name", NAME_KEYS)
+  migrateToCanonical(next, "email", EMAIL_KEYS)
+  migrateToCanonical(next, "phone", PHONE_KEYS)
+  migrateToCanonical(next, "location", LOCATION_KEYS)
+
+  const links = getLinks(data)
+  if (links.length > 0) {
+    next.links = links.map((entry) => ({ label: entry.label, url: entry.url }))
+    for (const [key] of STANDALONE_LINK_KEYS) {
+      if (key in next) delete next[key]
+    }
+  }
+
+  return next
+}
+
 const BASICS_SECTION_ID = "__basics__"
 
 type EditSection = { id: string; label: string; kind: "basics" | "field" }
 
 function buildEditSections(data: JsonObject): EditSection[] {
   const sections: EditSection[] = []
-  let hasBasics = false
 
   for (const [key, value] of Object.entries(data)) {
     const isContainer = typeof value === "object" && value !== null
     if (isContainer) {
       sections.push({ id: key, label: toTitleCase(key), kind: "field" })
-    } else {
-      hasBasics = true
     }
   }
 
-  if (hasBasics) {
-    sections.unshift({ id: BASICS_SECTION_ID, label: "Basics", kind: "basics" })
-  }
+  // Basics (contact) is always present so the user can add/fix name, email,
+  // phone, location, and social links even when the parser omitted them.
+  sections.unshift({ id: BASICS_SECTION_ID, label: "Basics", kind: "basics" })
 
   return sections
 }
@@ -269,7 +330,7 @@ function CreateResumeVersionContent() {
       try {
         const version = await resumeService.getResumeVersion(resumeId, sourceVersionId)
         if (cancelled) return
-        const data = version.resumeData as JsonObject
+        const data = normalizeContactData(version.resumeData as JsonObject)
         setStructuredResume(data)
         setSourceData(data)
         setSourceVersionNumber(version.versionNumber)
@@ -528,13 +589,131 @@ function CreateResumeVersionContent() {
     )
   }
 
+  const renderBasics = (): React.ReactNode => {
+    if (!structuredResume) return null
+    const data = structuredResume
+    const stringAt = (key: string) => (typeof data[key] === "string" ? (data[key] as string) : "")
+    const links = Array.isArray(data.links) ? (data.links as JsonValue[]) : []
+    const extras = Object.entries(data).filter(
+      ([key, value]) =>
+        (typeof value !== "object" || value === null) && !BASICS_HANDLED_KEYS.has(key)
+    )
+
+    return (
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="basics-name">Full Name</Label>
+            <Input
+              id="basics-name"
+              value={stringAt("name")}
+              placeholder="Jane Doe"
+              onChange={(event) => updateField(["name"], event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="basics-email">Email</Label>
+            <Input
+              id="basics-email"
+              type="email"
+              value={stringAt("email")}
+              placeholder="jane@example.com"
+              onChange={(event) => updateField(["email"], event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="basics-phone">Phone</Label>
+            <Input
+              id="basics-phone"
+              value={stringAt("phone")}
+              placeholder="+1 555 000 1234"
+              onChange={(event) => updateField(["phone"], event.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="basics-location">Location</Label>
+            <Input
+              id="basics-location"
+              value={stringAt("location")}
+              placeholder="City, Country"
+              onChange={(event) => updateField(["location"], event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>Social Links</Label>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => updateField(["links"], [...links, { label: "", url: "" }])}
+            >
+              <Plus />
+              Add link
+            </Button>
+          </div>
+          {links.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              No links yet. Add LinkedIn, GitHub, a portfolio, etc.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {links.map((entry, index) => {
+                const obj = isJsonObject(entry) ? entry : {}
+                const label = typeof obj.label === "string" ? obj.label : ""
+                const url =
+                  typeof obj.url === "string" ? obj.url : typeof entry === "string" ? entry : ""
+                return (
+                  <div key={index} className="flex items-start gap-2">
+                    <Input
+                      className="sm:max-w-[160px]"
+                      value={label}
+                      placeholder="Label (e.g. LinkedIn)"
+                      onChange={(event) => updateField(["links", index, "label"], event.target.value)}
+                    />
+                    <Input
+                      className="flex-1"
+                      value={url}
+                      placeholder="https://..."
+                      onChange={(event) => updateField(["links", index, "url"], event.target.value)}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove link"
+                      onClick={() =>
+                        updateField(
+                          ["links"],
+                          links.filter((_, i) => i !== index)
+                        )
+                      }
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {extras.length > 0 && (
+          <div className="space-y-4 border-t pt-4">
+            {extras.map(([key, value]) => renderNode(key, value, [key]))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   const renderSectionBody = (section: EditSection): React.ReactNode => {
     if (!structuredResume) return null
 
     if (section.kind === "basics") {
-      return Object.entries(structuredResume)
-        .filter(([, value]) => typeof value !== "object" || value === null)
-        .map(([key, value]) => renderNode(key, value, [key]))
+      return renderBasics()
     }
 
     const value = structuredResume[section.id]
@@ -589,7 +768,7 @@ function CreateResumeVersionContent() {
         return
       }
 
-      setStructuredResume(response.data)
+      setStructuredResume(normalizeContactData(response.data))
       setTitle(
         (prev) =>
           prev || guessCandidateName(response.data) || file.name.replace(/\.pdf$/i, "")
