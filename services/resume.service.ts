@@ -31,7 +31,7 @@ interface CreateResumeEnvelope {
   data: { resume: Resume }
 }
 
-interface CreateVersionEnvelope {
+interface VersionEnvelope {
   status: string
   data: ResumeVersion
 }
@@ -70,10 +70,18 @@ export const resumeService = {
     resumeId: string,
     payload: CreateResumeVersionPayload
   ): Promise<ResumeVersion> => {
-    const response = await api<CreateVersionEnvelope>(`resumes/${resumeId}/versions`, {
+    const response = await api<VersionEnvelope>(`resumes/${resumeId}/versions`, {
       method: "POST",
       body: payload,
     })
+    return response.data
+  },
+
+  getResumeVersion: async (resumeId: string, versionId: string): Promise<ResumeVersion> => {
+    const response = await api<VersionEnvelope>(
+      `resumes/${resumeId}/versions/${versionId}`,
+      { method: "GET" }
+    )
     return response.data
   },
 }

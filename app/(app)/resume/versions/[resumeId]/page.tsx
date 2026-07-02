@@ -104,7 +104,7 @@ export default function ResumeDetailPage() {
       ) : versions.length === 0 ? (
         <EmptyState resumeId={resumeId} />
       ) : (
-        <VersionTimeline versions={versions} />
+        <VersionTimeline versions={versions} resumeId={resumeId} />
       )}
     </div>
   )

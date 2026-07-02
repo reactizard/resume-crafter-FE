@@ -47,7 +47,7 @@ export function Stepper({
                   !isClickable && !isCurrent && "cursor-not-allowed"
                 )}
               >
-                {isCompleted ? <Check className="size-4" /> : step.id}
+                {isCompleted ? <Check className="size-4" /> : index + 1}
               </button>
               <span
                 className={cn(

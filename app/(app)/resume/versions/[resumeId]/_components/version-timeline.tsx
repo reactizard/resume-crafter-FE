@@ -1,7 +1,16 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { Briefcase, Clock, FolderGit2, GraduationCap, PencilLine, Wrench } from "lucide-react"
+import {
+  ArrowRight,
+  Briefcase,
+  Clock,
+  FolderGit2,
+  GraduationCap,
+  PencilLine,
+  Wrench,
+} from "lucide-react"
+import Link from "next/link"
 import type { ComponentType } from "react"
 
 import { BorderBeam } from "@/components/ui/border-beam"
@@ -30,7 +39,13 @@ function relativeTime(value: string) {
   }
 }
 
-export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
+export function VersionTimeline({
+  versions,
+  resumeId,
+}: {
+  versions: ResumeVersion[]
+  resumeId: string
+}) {
   return (
     <div className="relative">
       {/* Vertical rail */}
@@ -67,9 +82,10 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
               </div>
 
               {/* Card */}
-              <div
+              <Link
+                href={`/resume/versions/create?resumeId=${resumeId}&fromVersion=${version.id}`}
                 className={cn(
-                  "group relative flex-1 overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md",
+                  "group focus-visible:ring-ring relative flex-1 overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:outline-none",
                   isLatest ? "border-primary/30 bg-primary/4" : "bg-card hover:border-primary/30"
                 )}
               >
@@ -141,7 +157,12 @@ export function VersionTimeline({ versions }: { versions: ResumeVersion[] }) {
                     })}
                   </div>
                 )}
-              </div>
+
+                <span className="text-primary mt-3 inline-flex items-center gap-1 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100">
+                  Edit as new version
+                  <ArrowRight className="size-3.5" />
+                </span>
+              </Link>
             </div>
           )
         })}

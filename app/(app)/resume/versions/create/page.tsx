@@ -12,6 +12,7 @@ import {
   Languages,
   Link2,
   type LucideIcon,
+  RefreshCw,
   ScrollText,
   Save,
   User,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useMemo, useRef, useState } from "react"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -33,6 +34,8 @@ import { api } from "@/services/api"
 import { resumeService } from "@/services/resume.service"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
+import { DiffList } from "../[resumeId]/_components/diff-list"
+import { diffResumeData, groupChanges } from "../[resumeId]/_components/resume-diff"
 import { Stepper } from "./_components/stepper"
 import { TemplatePicker } from "./_components/template-picker"
 import {
@@ -235,12 +238,17 @@ async function processPdf(file: File): Promise<{ text: string; images: string[] 
 function CreateResumeVersionContent() {
   const searchParams = useSearchParams()
   const resumeId = searchParams.get("resumeId")
+  const sourceVersionId = searchParams.get("fromVersion")
   const isNewResume = !resumeId
+  const isPrefill = Boolean(resumeId && sourceVersionId)
 
   const [isUploadingResume, setIsUploadingResume] = useState(false)
   const [title, setTitle] = useState("")
   const [changeSummary, setChangeSummary] = useState("")
   const [structuredResume, setStructuredResume] = useState<JsonObject | null>(null)
+  const [sourceData, setSourceData] = useState<JsonObject | null>(null)
+  const [sourceVersionNumber, setSourceVersionNumber] = useState<number | null>(null)
+  const [isLoadingSource, setIsLoadingSource] = useState(isPrefill)
   const [pdfPageImages, setPdfPageImages] = useState<string[] | null>(null)
   const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
   const [pdfDownloading, setPdfDownloading] = useState(false)
@@ -248,11 +256,51 @@ function CreateResumeVersionContent() {
   const [currentStep, setCurrentStep] = useState<StepId>(1)
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
-  const [previewTab, setPreviewTab] = useState<"original" | "new">("new")
+  const [previewTab, setPreviewTab] = useState<"original" | "new" | "changes">("new")
   const [activeSectionId, setActiveSectionId] = useState<string>("")
   const fileInputRef = useRef<HTMLInputElement>(null)
   const templateRef = useRef<HTMLDivElement>(null)
   const router = useRouter()
+
+  // Prefill mode: load an existing version to edit into a new one (skips Upload).
+  useEffect(() => {
+    if (!isPrefill || !resumeId || !sourceVersionId) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const version = await resumeService.getResumeVersion(resumeId, sourceVersionId)
+        if (cancelled) return
+        const data = version.resumeData as JsonObject
+        setStructuredResume(data)
+        setSourceData(data)
+        setSourceVersionNumber(version.versionNumber)
+        setCurrentStep(2)
+        setMaxVisitedStep(3)
+      } catch (error) {
+        if (cancelled) return
+        const message = error instanceof Error ? error.message : "Failed to load version."
+        toast.error(message)
+        router.push(`/resume/versions/${resumeId}`)
+      } finally {
+        if (!cancelled) setIsLoadingSource(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isPrefill, resumeId, sourceVersionId, router])
+
+  const changeGroups = useMemo(
+    () => (sourceData && structuredResume ? groupChanges(diffResumeData(sourceData, structuredResume)) : []),
+    [sourceData, structuredResume]
+  )
+
+  const editSteps = isPrefill
+    ? [
+        { id: 2, label: "Edit" },
+        { id: 3, label: "Template" },
+      ]
+    : STEPS
 
   const editSections = useMemo(
     () => (structuredResume ? buildEditSections(structuredResume) : []),
@@ -561,15 +609,34 @@ function CreateResumeVersionContent() {
   const canAdvanceFromStep2 =
     Boolean(structuredResume) && (!isNewResume || title.trim().length > 0)
 
+  if (isPrefill && isLoadingSource) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-2xl font-semibold tracking-tight">Edit as New Version</h1>
+          <Button variant="outline" asChild>
+            <Link href={`/resume/versions/${resumeId}`}>Back to Resume</Link>
+          </Button>
+        </div>
+        <div className="text-muted-foreground flex items-center justify-center gap-2 py-24 text-sm">
+          <RefreshCw className="size-4 animate-spin" />
+          Loading version…
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {isNewResume ? "Create Resume" : "New Version"}
+            {isPrefill ? "Edit as New Version" : isNewResume ? "Create Resume" : "New Version"}
           </h1>
           <p className="text-muted-foreground text-sm">
-            Upload, edit, and pick a template — then save.
+            {isPrefill
+              ? "Tweak the fields and save as a new version."
+              : "Upload, edit, and pick a template — then save."}
           </p>
         </div>
         <Button variant="outline" asChild>
@@ -580,7 +647,7 @@ function CreateResumeVersionContent() {
       </div>
 
       <Stepper
-        steps={STEPS}
+        steps={editSteps}
         current={currentStep}
         maxVisited={maxVisitedStep}
         onStepClick={goToStep}
@@ -718,10 +785,14 @@ function CreateResumeVersionContent() {
           )}
 
           <div className="flex justify-between gap-2">
-            <Button type="button" variant="outline" onClick={() => goToStep(1)}>
-              <ArrowLeft />
-              Back
-            </Button>
+            {isPrefill ? (
+              <span />
+            ) : (
+              <Button type="button" variant="outline" onClick={() => goToStep(1)}>
+                <ArrowLeft />
+                Back
+              </Button>
+            )}
             <Button type="button" onClick={advance} disabled={!canAdvanceFromStep2}>
               Continue to Preview
               <ArrowRight />
@@ -734,14 +805,16 @@ function CreateResumeVersionContent() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <ButtonGroup>
-              <Button
-                type="button"
-                size="sm"
-                variant={previewTab === "original" ? "default" : "outline"}
-                onClick={() => setPreviewTab("original")}
-              >
-                Original
-              </Button>
+              {pdfPageImages && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={previewTab === "original" ? "default" : "outline"}
+                  onClick={() => setPreviewTab("original")}
+                >
+                  Original
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -750,6 +823,16 @@ function CreateResumeVersionContent() {
               >
                 New
               </Button>
+              {sourceData && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={previewTab === "changes" ? "default" : "outline"}
+                  onClick={() => setPreviewTab("changes")}
+                >
+                  Changes
+                </Button>
+              )}
             </ButtonGroup>
             <TemplatePicker value={templateId} onChange={setTemplateId} />
           </div>
@@ -757,7 +840,13 @@ function CreateResumeVersionContent() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                {previewTab === "original" ? "Original" : "New"}
+                {previewTab === "original"
+                  ? "Original"
+                  : previewTab === "changes"
+                    ? sourceVersionNumber
+                      ? `Changes since v${sourceVersionNumber}`
+                      : "Changes"
+                    : "New"}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -766,6 +855,14 @@ function CreateResumeVersionContent() {
               ) : (
                 <div className="relative">
                   {previewTab === "original" && <PdfSnapshot images={pdfPageImages ?? []} />}
+                  {previewTab === "changes" &&
+                    (changeGroups.length > 0 ? (
+                      <DiffList groups={changeGroups} />
+                    ) : (
+                      <p className="text-muted-foreground text-sm">
+                        No changes yet — edit a field to see the difference.
+                      </p>
+                    ))}
                   <div
                     ref={templateRef}
                     className={cn(
