@@ -17,6 +17,7 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import type { ResumeVersion } from "@/services/resume.service"
+import { DeleteVersionButton } from "./delete-version-button"
 import {
   deriveChangeSummary,
   deriveChips,
@@ -42,9 +43,11 @@ function relativeTime(value: string) {
 export function VersionTimeline({
   versions,
   resumeId,
+  onDeleted,
 }: {
   versions: ResumeVersion[]
   resumeId: string
+  onDeleted: () => void
 }) {
   return (
     <div className="relative">
@@ -82,13 +85,21 @@ export function VersionTimeline({
               </div>
 
               {/* Card */}
-              <Link
-                href={`/resume/versions/create?resumeId=${resumeId}&fromVersion=${version.id}`}
-                className={cn(
-                  "group focus-visible:ring-ring relative flex-1 overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:outline-none",
-                  isLatest ? "border-primary/30 bg-primary/4" : "bg-card hover:border-primary/30"
-                )}
-              >
+              <div className="group relative flex-1">
+                <DeleteVersionButton
+                  resumeId={resumeId}
+                  versionId={version.id}
+                  versionNumber={version.versionNumber}
+                  onDeleted={onDeleted}
+                  className="absolute right-2.5 bottom-2.5 z-20 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                />
+                <Link
+                  href={`/resume/versions/create?resumeId=${resumeId}&fromVersion=${version.id}`}
+                  className={cn(
+                    "group focus-visible:ring-ring relative block overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:outline-none",
+                    isLatest ? "border-primary/30 bg-primary/4" : "bg-card hover:border-primary/30"
+                  )}
+                >
                 {isLatest && (
                   <BorderBeam
                     size={110}
@@ -162,7 +173,8 @@ export function VersionTimeline({
                   Edit as new version
                   <ArrowRight className="size-3.5" />
                 </span>
-              </Link>
+                </Link>
+              </div>
             </div>
           )
         })}

@@ -85,6 +85,10 @@ export const resumeService = {
     return response.data
   },
 
+  deleteResumeVersion: async (resumeId: string, versionId: string): Promise<void> => {
+    await api(`resumes/${resumeId}/versions/${versionId}`, { method: "DELETE" })
+  },
+
   // Generate an AI change summary comparing the base version (`versionId`) against
   // the edited `resumeData`. Returns a concise one-line summary.
   generateChangeSummary: async (

@@ -18,6 +18,7 @@ type EnhanceResponse = {
 export function EnhanceableTextarea({
   value,
   onChange,
+  onBlur,
   kind,
   context,
   rows,
@@ -27,6 +28,7 @@ export function EnhanceableTextarea({
 }: {
   value: string
   onChange: (next: string) => void
+  onBlur?: (value: string) => void
   kind: EnhanceKind
   context: unknown
   rows?: number
@@ -82,6 +84,7 @@ export function EnhanceableTextarea({
       <Textarea
         value={value}
         onChange={handleTextareaChange}
+        onBlur={() => onBlur?.(value)}
         rows={rows}
         placeholder={placeholder}
         disabled={disabled || isEnhancing}

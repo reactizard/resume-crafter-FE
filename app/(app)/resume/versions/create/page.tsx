@@ -336,6 +336,7 @@ function CreateResumeVersionContent() {
         const data = normalizeContactData(version.resumeData as JsonObject)
         setStructuredResume(data)
         setSourceData(data)
+        setChangeSummary(version.changeSummary ?? "")
         setSourceVersionNumber(version.versionNumber)
         setCurrentStep(2)
         setMaxVisitedStep(3)
@@ -490,12 +491,20 @@ function CreateResumeVersionContent() {
           .join("\n")
         const lastKey = path[path.length - 1]
         const rows = Math.max(3, Math.min(10, value.length + 1))
+        // While typing, keep the raw lines (one array item per line) so spaces and
+        // blank lines are preserved and the cursor stays put. Normalize (trim +
+        // drop empty lines) only on blur, once the user is done editing.
         const handleArrayTextChange = (next: string) => {
-          const lines = next
-            .split("\n")
-            .map((line) => line.trim())
-            .filter(Boolean)
-          updateField(path, lines)
+          updateField(path, next.split("\n"))
+        }
+        const handleArrayTextBlur = (next: string) => {
+          updateField(
+            path,
+            next
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+          )
         }
 
         if (lastKey === "highlights" && structuredResume) {
@@ -506,6 +515,7 @@ function CreateResumeVersionContent() {
               <EnhanceableTextarea
                 value={textValue}
                 onChange={handleArrayTextChange}
+                onBlur={handleArrayTextBlur}
                 kind="highlights"
                 context={{ entry: parentEntry }}
                 rows={rows}
@@ -521,6 +531,7 @@ function CreateResumeVersionContent() {
               value={textValue}
               rows={rows}
               onChange={(event) => handleArrayTextChange(event.target.value)}
+              onBlur={(event) => handleArrayTextBlur(event.target.value)}
             />
           </div>
         )
