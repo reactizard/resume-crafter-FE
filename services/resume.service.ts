@@ -84,4 +84,18 @@ export const resumeService = {
     )
     return response.data
   },
+
+  // Generate an AI change summary comparing the base version (`versionId`) against
+  // the edited `resumeData`. Returns a concise one-line summary.
+  generateChangeSummary: async (
+    resumeId: string,
+    versionId: string,
+    resumeData: Record<string, unknown>
+  ): Promise<string> => {
+    const response = await api<{ status: string; data: { changeSummary: string } }>(
+      `resumes/${resumeId}/versions/${versionId}/change-summary`,
+      { method: "POST", body: { resumeData } }
+    )
+    return response.data.changeSummary
+  },
 }

@@ -11,11 +11,13 @@ import {
   GraduationCap,
   Languages,
   Link2,
+  Loader2,
   type LucideIcon,
   Plus,
   RefreshCw,
   ScrollText,
   Save,
+  Sparkles,
   Trash2,
   User,
   Wrench,
@@ -314,6 +316,7 @@ function CreateResumeVersionContent() {
   const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
   const [pdfDownloading, setPdfDownloading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isSummarizing, setIsSummarizing] = useState(false)
   const [currentStep, setCurrentStep] = useState<StepId>(1)
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
@@ -440,6 +443,29 @@ function CreateResumeVersionContent() {
       toast.error(message)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const handleGenerateChangeSummary = async () => {
+    if (!resumeId || !sourceVersionId || !structuredResume) return
+    setIsSummarizing(true)
+    try {
+      const summary = await resumeService.generateChangeSummary(
+        resumeId,
+        sourceVersionId,
+        structuredResume as Record<string, unknown>
+      )
+      if (!summary.trim()) throw new Error("Empty summary response")
+      setChangeSummary(summary.trim())
+      toast.success("Change summary generated")
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : "Couldn't summarize changes — try again"
+      toast.error(message)
+    } finally {
+      setIsSummarizing(false)
     }
   }
 
@@ -912,15 +938,37 @@ function CreateResumeVersionContent() {
           ) : (
             <div className="space-y-2">
               <Label htmlFor="changeSummary">Change Summary</Label>
-              <Input
-                id="changeSummary"
-                value={changeSummary}
-                onChange={(event) => setChangeSummary(event.target.value)}
-                placeholder="What changed in this version? (optional)"
-                maxLength={150}
-              />
+              <div className="relative">
+                <Input
+                  id="changeSummary"
+                  value={changeSummary}
+                  onChange={(event) => setChangeSummary(event.target.value)}
+                  placeholder="What changed in this version? (optional)"
+                  maxLength={150}
+                  disabled={isSummarizing}
+                  className={isPrefill ? "pr-10" : undefined}
+                />
+                {isPrefill && (
+                  <button
+                    type="button"
+                    onClick={handleGenerateChangeSummary}
+                    disabled={isSummarizing || !structuredResume}
+                    title="Summarize changes with AI"
+                    aria-label="Summarize changes with AI"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isSummarizing ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="size-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
               <p className="text-muted-foreground text-xs">
-                Optional — leave blank and we&apos;ll summarize the changes for you.
+                {isPrefill
+                  ? "Optional — write your own, tap the ✨ to summarize your edits, or leave blank."
+                  : "Optional — leave blank and we'll summarize the changes for you."}
               </p>
             </div>
           )}
