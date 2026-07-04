@@ -85,6 +85,19 @@ export const resumeService = {
     return response.data
   },
 
+  // Update a version in place (same versionNumber). At least one field required.
+  updateResumeVersion: async (
+    resumeId: string,
+    versionId: string,
+    payload: { resumeData?: Record<string, unknown>; changeSummary?: string }
+  ): Promise<ResumeVersion> => {
+    const response = await api<VersionEnvelope>(`resumes/${resumeId}/versions/${versionId}`, {
+      method: "PATCH",
+      body: payload,
+    })
+    return response.data
+  },
+
   deleteResumeVersion: async (resumeId: string, versionId: string): Promise<void> => {
     await api(`resumes/${resumeId}/versions/${versionId}`, { method: "DELETE" })
   },

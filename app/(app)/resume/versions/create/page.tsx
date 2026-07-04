@@ -5,6 +5,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Briefcase,
+  ChevronDown,
   Download,
   FileText,
   FolderGit2,
@@ -30,12 +31,19 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
 import { resumeService } from "@/services/resume.service"
+import { ConfirmDialog } from "./_components/confirm-dialog"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { DiffList } from "../[resumeId]/_components/diff-list"
@@ -317,6 +325,8 @@ function CreateResumeVersionContent() {
   const [pdfDownloading, setPdfDownloading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isSummarizing, setIsSummarizing] = useState(false)
+  // Confirm before overwriting an existing version in place (destructive).
+  const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false)
   const [currentStep, setCurrentStep] = useState<StepId>(1)
   const [maxVisitedStep, setMaxVisitedStep] = useState<StepId>(1)
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(DEFAULT_TEMPLATE_ID)
@@ -416,7 +426,7 @@ function CreateResumeVersionContent() {
     }
   }
 
-  const handleSave = async () => {
+  const handleSave = async (mode: "new" | "update" = "new") => {
     if (!structuredResume) return
     if (isNewResume && title.trim().length === 0) {
       toast.error("Add a resume title before saving.")
@@ -425,6 +435,18 @@ function CreateResumeVersionContent() {
 
     setIsSaving(true)
     try {
+      // Editing an existing version with "update" selected overwrites it in place.
+      if (isPrefill && mode === "update" && resumeId && sourceVersionId) {
+        await resumeService.updateResumeVersion(resumeId, sourceVersionId, {
+          resumeData: structuredResume as Record<string, unknown>,
+          changeSummary: changeSummary.trim() || undefined,
+        })
+        toast.success("Version updated")
+        setConfirmUpdateOpen(false)
+        router.push(`/resume/versions/${resumeId}`)
+        return
+      }
+
       let targetResumeId = resumeId
       if (!targetResumeId) {
         const resume = await resumeService.createResume({ title: title.trim() })
@@ -849,11 +871,17 @@ function CreateResumeVersionContent() {
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">
-            {isPrefill ? "Edit as New Version" : isNewResume ? "Create Resume" : "New Version"}
+            {isPrefill
+              ? sourceVersionNumber
+                ? `Edit Version v${sourceVersionNumber}`
+                : "Edit Version"
+              : isNewResume
+                ? "Create Resume"
+                : "New Version"}
           </h1>
           <p className="text-muted-foreground text-sm">
             {isPrefill
-              ? "Tweak the fields and save as a new version."
+              ? "Tweak the fields, then save as a new version or update this one."
               : "Upload, edit, and pick a template — then save."}
           </p>
         </div>
@@ -1126,23 +1154,62 @@ function CreateResumeVersionContent() {
               <ArrowLeft />
               Back to Edit
             </Button>
-            <Button
-              type="button"
-              onClick={handleSave}
-              disabled={
-                !structuredResume || isSaving || (isNewResume && title.trim().length === 0)
-              }
-            >
-              <Save />
-              {isSaving
-                ? "Saving..."
-                : isNewResume
-                  ? "Create Resume"
-                  : "Save Version"}
-            </Button>
+            {isPrefill ? (
+              <ButtonGroup>
+                <Button
+                  type="button"
+                  onClick={() => handleSave("new")}
+                  disabled={!structuredResume || isSaving}
+                >
+                  <Save />
+                  {isSaving ? "Saving..." : "Save as New Version"}
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon"
+                      aria-label="More save options"
+                      disabled={!structuredResume || isSaving}
+                    >
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setConfirmUpdateOpen(true)}>
+                      <RefreshCw />
+                      Update this version
+                      {sourceVersionNumber ? ` (v${sourceVersionNumber})` : ""}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </ButtonGroup>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => handleSave("new")}
+                disabled={
+                  !structuredResume || isSaving || (isNewResume && title.trim().length === 0)
+                }
+              >
+                <Save />
+                {isSaving ? "Saving..." : isNewResume ? "Create Resume" : "Save Version"}
+              </Button>
+            )}
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmUpdateOpen}
+        onOpenChange={setConfirmUpdateOpen}
+        title={sourceVersionNumber ? `Update version v${sourceVersionNumber}?` : "Update this version?"}
+        description="This overwrites the current version in place and can't be undone. To keep the original, use “Save as New Version” instead."
+        confirmLabel={isSaving ? "Updating..." : "Update version"}
+        onConfirm={() => handleSave("update")}
+        isConfirming={isSaving}
+        destructive
+      />
     </div>
   )
 }
