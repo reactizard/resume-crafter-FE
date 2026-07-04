@@ -164,6 +164,49 @@ function normalizeContactData(data: JsonObject): JsonObject {
   return next
 }
 
+// Field shapes for the common repeatable sections, so "Add entry" produces the
+// right blank fields even when the section starts empty (manual authoring).
+const ENTRY_TEMPLATES: Record<string, JsonObject> = {
+  experience: { role: "", company: "", location: "", dates: "", highlights: [] },
+  projects: { name: "", dates: "", link: "", technologies: [], highlights: [] },
+  education: { degree: "", field: "", school: "", location: "", dates: "" },
+}
+
+// Empty resume used when a user starts from scratch (no PDF upload).
+const EMPTY_RESUME_SCAFFOLD: JsonObject = {
+  name: "",
+  email: "",
+  phone: "",
+  location: "",
+  links: [],
+  summary: "",
+  skills: [],
+  experience: [],
+  projects: [],
+  education: [],
+}
+
+// Clone an object's shape with all primitives blanked and arrays emptied.
+function blankEntry(model: JsonValue): JsonObject {
+  if (!isJsonObject(model)) return {}
+  const out: JsonObject = {}
+  for (const [key, val] of Object.entries(model)) {
+    out[key] = Array.isArray(val) ? [] : isJsonObject(val) ? blankEntry(val) : ""
+  }
+  return out
+}
+
+function singularLabel(key: string, fallbackLabel: string): string {
+  const overrides: Record<string, string> = {
+    experience: "Experience",
+    projects: "Project",
+    education: "Education",
+  }
+  if (overrides[key]) return overrides[key]
+  const title = toTitleCase(fallbackLabel)
+  return title.endsWith("s") ? title.slice(0, -1) : title
+}
+
 const BASICS_SECTION_ID = "__basics__"
 
 type EditSection = { id: string; label: string; kind: "basics" | "field" }
@@ -172,6 +215,9 @@ function buildEditSections(data: JsonObject): EditSection[] {
   const sections: EditSection[] = []
 
   for (const [key, value] of Object.entries(data)) {
+    // Name/email/phone/location/links are edited in the Basics form — don't
+    // also surface them (e.g. the `links` array) as their own sections.
+    if (BASICS_HANDLED_KEYS.has(key)) continue
     const isContainer = typeof value === "object" && value !== null
     if (isContainer) {
       sections.push({ id: key, label: toTitleCase(key), kind: "field" })
@@ -197,10 +243,6 @@ function getSectionIcon(id: string): LucideIcon {
   if (/language/.test(key)) return Languages
   if (/link|social|website|url/.test(key)) return Link2
   return FileText
-}
-
-function isPrimitiveArray(value: JsonValue[]): value is JsonPrimitive[] {
-  return value.every((item) => typeof item !== "object" || item === null)
 }
 
 function getValueAtPath(root: JsonObject, path: (string | number)[]): JsonValue | undefined {
@@ -507,11 +549,15 @@ function CreateResumeVersionContent() {
     hideOwnLabel = false
   ): React.ReactNode => {
     if (Array.isArray(value)) {
-      if (value.length === 0 || isPrimitiveArray(value)) {
+      const lastKey = path[path.length - 1]
+      const hasObjectItem = value.some((item) => isJsonObject(item))
+      const isKnownObjectArray = typeof lastKey === "string" && lastKey in ENTRY_TEMPLATES
+      const asObjectArray = hasObjectItem || (value.length === 0 && isKnownObjectArray)
+
+      if (!asObjectArray) {
         const textValue = (value as JsonPrimitive[])
           .map((item) => (item == null ? "" : String(item)))
           .join("\n")
-        const lastKey = path[path.length - 1]
         const rows = Math.max(3, Math.min(10, value.length + 1))
         // While typing, keep the raw lines (one array item per line) so spaces and
         // blank lines are preserved and the cursor stays put. Normalize (trim +
@@ -559,11 +605,36 @@ function CreateResumeVersionContent() {
         )
       }
 
+      const singular = singularLabel(typeof lastKey === "string" ? lastKey : "", label)
+      const addEntry = () => {
+        const template = typeof lastKey === "string" ? ENTRY_TEMPLATES[lastKey] : undefined
+        const model = value.length > 0 ? value[value.length - 1] : template
+        updateField(path, [...value, blankEntry(model ?? {})])
+      }
+      const removeEntry = (index: number) => {
+        updateField(
+          path,
+          value.filter((_, i) => i !== index)
+        )
+      }
+
       return (
         <div className="space-y-3" key={path.join(".")}>
           {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
+          {value.length === 0 && (
+            <p className="text-muted-foreground text-sm">No entries yet.</p>
+          )}
           {value.map((item, index) => (
-            <div key={`${path.join(".")}.${index}`} className="rounded-md border p-3">
+            <div key={`${path.join(".")}.${index}`} className="relative rounded-md border p-3 pt-9">
+              <button
+                type="button"
+                onClick={() => removeEntry(index)}
+                aria-label={`Remove ${singular.toLowerCase()} ${index + 1}`}
+                title="Remove entry"
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-md transition-colors"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
               {isJsonObject(item) ? (
                 <div className="space-y-3">
                   {Object.entries(item).map(([childKey, childValue]) =>
@@ -578,6 +649,10 @@ function CreateResumeVersionContent() {
               )}
             </div>
           ))}
+          <Button type="button" variant="outline" size="sm" onClick={addEntry}>
+            <Plus />
+            Add {singular}
+          </Button>
         </div>
       )
     }
@@ -790,6 +865,15 @@ function CreateResumeVersionContent() {
     fileInputRef.current?.click()
   }
 
+  const handleStartFromScratch = () => {
+    setStructuredResume(structuredClone(EMPTY_RESUME_SCAFFOLD))
+    setPdfPageImages(null)
+    setPreviewTab("new")
+    setActiveSectionId(BASICS_SECTION_ID)
+    setCurrentStep(2)
+    setMaxVisitedStep((m) => (m < 2 ? 2 : m))
+  }
+
   const handleResumeUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
@@ -924,6 +1008,33 @@ function CreateResumeVersionContent() {
                   disabled={isUploadingResume}
                 >
                   {isUploadingResume ? "Uploading..." : "Upload Resume (PDF)"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex items-center gap-3">
+            <div className="bg-border h-px flex-1" />
+            <span className="text-muted-foreground text-xs">or</span>
+            <div className="bg-border h-px flex-1" />
+          </div>
+
+          <Card>
+            <CardContent className="flex flex-col items-start justify-between gap-4 pt-6 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-medium">Start from scratch</p>
+                <p className="text-muted-foreground text-sm">
+                  Skip the upload and fill in your details manually.
+                </p>
+              </div>
+              <div className="flex w-full justify-end sm:w-auto">
+                <Button
+                  type="button"
+                  onClick={handleStartFromScratch}
+                  disabled={isUploadingResume}
+                >
+                  Start from scratch
+                  <ArrowRight />
                 </Button>
               </div>
             </CardContent>
