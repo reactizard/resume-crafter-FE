@@ -5,6 +5,12 @@ export interface LoginCredentials {
   password: string
 }
 
+export interface RegisterCredentials {
+  name: string
+  email: string
+  password: string
+}
+
 export interface User {
   id: string
   name: string
@@ -12,20 +18,41 @@ export interface User {
   role: string
 }
 
-export interface AuthResponse extends Response {
-  status: number
-  user: User
+// Backend wraps auth payloads as { status, data: { user, token } }. Auth is
+// cookie-based (httpOnly `jwt`), so the client never needs the token itself —
+// we only surface the user.
+interface AuthEnvelope {
+  status: string
+  data: { user: User; token: string }
+}
+
+interface MeEnvelope {
+  status: string
+  data: { user: User }
 }
 
 export const authService = {
   login: async (credentials: LoginCredentials): Promise<User> => {
-    const response = await api<User>("auth/login", {
+    const response = await api<AuthEnvelope>("auth/login", {
       method: "POST",
       body: credentials,
     })
-
-    return response
+    return response.data.user
   },
+
+  register: async (credentials: RegisterCredentials): Promise<User> => {
+    const response = await api<AuthEnvelope>("auth/register", {
+      method: "POST",
+      body: credentials,
+    })
+    return response.data.user
+  },
+
+  getCurrentUser: async (): Promise<User> => {
+    const response = await api<MeEnvelope>("auth/me", { method: "GET" })
+    return response.data.user
+  },
+
   logout: async () => {
     await api<Record<string, never>>("auth/logout", {
       method: "POST",

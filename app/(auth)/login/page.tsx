@@ -1,5 +1,11 @@
 "use client"
 
+import { Loader2 } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { toast } from "sonner"
+
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -12,19 +18,27 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authService } from "@/services/auth.service"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const user = await authService.login({ email, password })
+    if (isSubmitting) return
 
-    if (user) {
+    setIsSubmitting(true)
+    try {
+      await authService.login({ email: email.trim(), password })
+      toast.success("Welcome back!")
       router.push("/dashboard")
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to sign in."
+      toast.error(message)
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -45,8 +59,10 @@ export default function LoginPage() {
                 id="email"
                 type="email"
                 placeholder="name@example.com"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={isSubmitting}
                 required
               />
             </div>
@@ -56,21 +72,28 @@ export default function LoginPage() {
                 id="password"
                 type="password"
                 placeholder="Enter your password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                disabled={isSubmitting}
                 required
               />
             </div>
           </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
-            <Button type="submit" variant={"outline"} className="w-full cursor-pointer">
-              Sign in
+          <CardFooter className="mt-6 flex flex-col space-y-4">
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="animate-spin" />}
+              {isSubmitting ? "Signing in..." : "Sign in"}
             </Button>
-            <div className="text-muted-foreground text-center text-sm">
-              <a href="#" className="hover:text-primary underline underline-offset-4">
-                Forgot password?
-              </a>
-            </div>
+            <p className="text-muted-foreground text-center text-sm">
+              Don&apos;t have an account?{" "}
+              <Link
+                href="/register"
+                className="text-primary font-medium underline-offset-4 hover:underline"
+              >
+                Create one
+              </Link>
+            </p>
           </CardFooter>
         </form>
       </Card>
