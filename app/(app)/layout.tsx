@@ -1,6 +1,5 @@
 import { AppNavbar } from "@/components/app-navbar"
 import { AppSidebar } from "@/components/app-sidebar"
-import { ThemeProvider } from "@/components/theme-provider"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import type { Metadata } from "next"
@@ -28,19 +27,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-      themes={["light", "dark", "dracula", "glass"]}
-      value={{
-        light: "light",
-        dark: "dark",
-        dracula: "dracula",
-        glass: "glass",
-      }}
-    >
+    <>
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -51,6 +38,6 @@ export default function RootLayout({
         </SidebarInset>
       </SidebarProvider>
       <Toaster />
-    </ThemeProvider>
+    </>
   )
 }
