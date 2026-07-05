@@ -19,8 +19,19 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
+import { coverLetterService } from "@/services/cover-letter.service"
 import { pdf } from "@react-pdf/renderer"
-import { ChevronDownIcon, Copy, Download, FileSpreadsheet, Pencil, Save, X } from "lucide-react"
+import {
+  ChevronDownIcon,
+  Copy,
+  Download,
+  ExternalLink,
+  FileSpreadsheet,
+  Pencil,
+  Save,
+  X,
+} from "lucide-react"
+import Link from "next/link"
 import { useState } from "react"
 import { toast } from "sonner"
 import { CoverLetterDocument } from "./_components/pdf-layout"
@@ -47,6 +58,7 @@ export default function CoverLetterGenerator() {
   })
 
   const [letter, setLetter] = useState("")
+  const [savedId, setSavedId] = useState<string | null>(null)
   const [editedLetter, setEditedLetter] = useState("")
   const [loading, setLoading] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
@@ -93,6 +105,7 @@ export default function CoverLetterGenerator() {
   const generateLetter = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
+    setSavedId(null)
     try {
       const customInstructions = [
         formData.tone ? `Tone: ${formData.tone}` : undefined,
@@ -102,7 +115,7 @@ export default function CoverLetterGenerator() {
         .filter(Boolean)
         .join(" | ")
 
-      const payload = {
+      const record = await coverLetterService.createCoverLetter({
         jobTitle: formData.jobTitle,
         companyName: formData.company,
         jobDescription: formData.jobDescription,
@@ -113,30 +126,19 @@ export default function CoverLetterGenerator() {
           education: [],
         },
         customInstructions: customInstructions || undefined,
-      }
-
-      const data = await api<{
-        letter?: string
-        coverLetter?: string
-        content?: string
-        data?: { letter?: string; coverLetter?: string; content?: string }
-      }>("cover-letters", {
-        method: "POST",
-        body: payload,
       })
-      console.log("data", data)
-      const nextLetter =
-        data.coverLetter || data.letter || data.data?.content || data.data?.letter || data?.content
 
-      if (!nextLetter) {
+      if (!record.content) {
         throw new Error("No cover letter returned")
       }
 
-      setLetter(nextLetter)
-      fetchScore(nextLetter)
+      setLetter(record.content)
+      setSavedId(record.id)
+      fetchScore(record.content)
     } catch (error) {
-      console.error(error)
-      alert("Failed to generate cover letter. Please try again.")
+      const message =
+        error instanceof Error ? error.message : "Failed to generate cover letter. Please try again."
+      toast.error(message)
     } finally {
       setLoading(false)
     }
@@ -198,10 +200,26 @@ export default function CoverLetterGenerator() {
 
   return (
     <>
-      <h1 className="text-foreground mb-2 text-2xl font-bold">Smart Cover Letter Generator</h1>
-      <p className="text-muted-foreground mb-8">
-        Turn any job description into a personalized cover letter in seconds.
-      </p>
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-foreground mb-2 text-2xl font-bold">Smart Cover Letter Generator</h1>
+          <p className="text-muted-foreground">
+            Turn any job description into a personalized cover letter in seconds.
+          </p>
+          {savedId && (
+            <Link
+              href={`/cover-letter/${savedId}`}
+              className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline"
+            >
+              <ExternalLink className="size-3.5" />
+              Saved to your library — open it
+            </Link>
+          )}
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/cover-letter/library">Saved cover letters</Link>
+        </Button>
+      </div>
 
       <div className="grid gap-8 md:grid-cols-2">
         {/* Form */}

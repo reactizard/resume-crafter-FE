@@ -4,11 +4,13 @@ import {
   ChevronRight,
   ChevronUp,
   Eye,
+  FileStack,
   FileTerminal,
   FileText,
   GitCompareArrows,
   Home,
-  NotebookTabs,
+  MessagesSquare,
+  Sparkles,
   User2,
 } from "lucide-react"
 import Link from "next/link"
@@ -49,6 +51,10 @@ const items = [
     title: "Cover Letter",
     url: "/cover-letter",
     icon: FileText,
+    children: [
+      { title: "Generate", url: "/cover-letter", icon: Sparkles, exact: true },
+      { title: "Saved", url: "/cover-letter/library", icon: FileStack },
+    ],
   },
   {
     title: "Resume Crafter",
@@ -60,9 +66,9 @@ const items = [
     ],
   },
   {
-    title: "Application Tracker",
-    url: "/application-tracker",
-    icon: NotebookTabs,
+    title: "Interview Prep",
+    url: "/interview-prep",
+    icon: MessagesSquare,
   },
 ]
 
@@ -73,6 +79,7 @@ function isParent(item: Item): item is Item & {
     title: string
     url: string
     icon?: React.ComponentType<{ className?: string }>
+    exact?: boolean
   }[]
 } {
   return "children" in item && Array.isArray(item.children) && item.children.length > 0
@@ -80,7 +87,8 @@ function isParent(item: Item): item is Item & {
 
 function useIsActive() {
   const pathname = usePathname()
-  return (url: string) => pathname === url || pathname.startsWith(`${url}/`)
+  return (url: string, exact = false) =>
+    exact ? pathname === url : pathname === url || pathname.startsWith(`${url}/`)
 }
 
 export function AppSidebar() {
@@ -122,7 +130,9 @@ export function AppSidebar() {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       onClick={() => setOpenKey((k) => (k === item.title ? null : item.title))}
-                      isActive={openKey !== item.title && item.children.some((c) => isActive(c.url))}
+                      isActive={
+                        openKey !== item.title && item.children.some((c) => isActive(c.url, c.exact))
+                      }
                       className="cursor-pointer"
                     >
                       <item.icon />
@@ -137,7 +147,7 @@ export function AppSidebar() {
                       <SidebarMenuSub>
                         {item.children.map((child) => (
                           <SidebarMenuSubItem key={child.title}>
-                            <SidebarMenuSubButton asChild isActive={isActive(child.url)}>
+                            <SidebarMenuSubButton asChild isActive={isActive(child.url, child.exact)}>
                               <Link href={child.url}>
                                 {"icon" in child && child.icon ? (
                                   <child.icon className="size-4 shrink-0" />
