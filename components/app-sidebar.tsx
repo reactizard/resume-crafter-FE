@@ -10,6 +10,7 @@ import {
   GitCompareArrows,
   Home,
   MessagesSquare,
+  NotebookTabs,
   Sparkles,
   User2,
 } from "lucide-react"
@@ -69,6 +70,11 @@ const items = [
     title: "Interview Prep",
     url: "/interview-prep",
     icon: MessagesSquare,
+  },
+  {
+    title: "Application Tracker",
+    url: "/application-tracker",
+    icon: NotebookTabs,
   },
 ]
 
