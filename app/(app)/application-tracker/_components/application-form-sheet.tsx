@@ -37,14 +37,6 @@ const NOTES_MAX = 4000
 const SELECT_CLASS =
   "border-input bg-background text-foreground ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border pl-9 pr-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-      {children}
-    </p>
-  )
-}
-
 export function ApplicationFormSheet({
   open,
   onOpenChange,
@@ -127,7 +119,7 @@ export function ApplicationFormSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full gap-0 p-0 sm:max-w-md">
+      <SheetContent className="w-full gap-0 p-0 sm:max-w-3xl">
         <form onSubmit={handleSubmit} className="flex h-full flex-col">
           <SheetHeader className="border-b">
             <div className="flex items-center gap-3">
@@ -143,10 +135,9 @@ export function ApplicationFormSheet({
             </div>
           </SheetHeader>
 
-          <div className="flex-1 space-y-6 overflow-y-auto p-4">
-            {/* Role */}
-            <div className="space-y-4">
-              <SectionLabel>Role</SectionLabel>
+          <div className="flex-1 overflow-y-auto p-4 md:p-5">
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              {/* Row 1: Job title | Company */}
               <div className="space-y-2">
                 <Label htmlFor="jobTitle">Job title</Label>
                 <div className="relative">
@@ -176,12 +167,9 @@ export function ApplicationFormSheet({
                   />
                 </div>
               </div>
-            </div>
 
-            {/* Application */}
-            <div className="space-y-4">
-              <SectionLabel>Application</SectionLabel>
-              <div className="space-y-2">
+              {/* Resume version — full width */}
+              <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="resumeVersion">Resume version used</Label>
                 {hasVersions ? (
                   <>
@@ -233,8 +221,8 @@ export function ApplicationFormSheet({
                   </div>
                 )}
               </div>
-
-              <div className="space-y-2">
+              {/* Job description — full width */}
+              <div className="space-y-2 sm:col-span-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="jobDescription">Job description</Label>
                   <span className="text-muted-foreground text-xs tabular-nums">
@@ -245,13 +233,14 @@ export function ApplicationFormSheet({
                   id="jobDescription"
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
-                  rows={5}
                   maxLength={JD_MAX}
                   placeholder="Paste the job description (optional)"
+                  className="max-h-[55vh] min-h-[320px] resize-y overflow-y-auto leading-relaxed"
                 />
               </div>
 
-              <div className="space-y-2">
+              {/* Notes — full width, below the job description */}
+              <div className="space-y-2 sm:col-span-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="notes">Notes</Label>
                   <span className="text-muted-foreground text-xs tabular-nums">
