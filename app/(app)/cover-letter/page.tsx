@@ -6,6 +6,7 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -17,7 +18,7 @@ import {
 } from "@/services/cover-letter.service"
 import { jobApplicationService, type JobApplication } from "@/services/job-application.service"
 import { pdf } from "@react-pdf/renderer"
-import { Copy, Download, ExternalLink, FileText, Pencil, Save, X } from "lucide-react"
+import { Copy, Download, ExternalLink, Pencil, Save, TriangleAlert, X } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -43,7 +44,6 @@ export default function CoverLetterGenerator() {
   const [appsLoading, setAppsLoading] = useState(true)
   const [appId, setAppId] = useState("")
   const [selectedApp, setSelectedApp] = useState<JobApplication | null>(null)
-  const [detailLoading, setDetailLoading] = useState(false)
 
   const [tone, setTone] = useState<CoverLetterTone>("PROFESSIONAL")
   const [customInstructions, setCustomInstructions] = useState("")
@@ -83,23 +83,20 @@ export default function CoverLetterGenerator() {
     }
   }, [])
 
-  // Fetch the full application (with its resume version) so we can show the
-  // read-only context and use the applicant's name in the PDF.
+  // Fetch the full application (with its resume version) so we can warn about
+  // degraded input and use the applicant's name in the PDF.
   useEffect(() => {
     if (!appId) {
       setSelectedApp(null)
       return
     }
     let cancelled = false
-    setDetailLoading(true)
     void (async () => {
       try {
         const detail = await jobApplicationService.getJobApplication(appId)
         if (!cancelled) setSelectedApp(detail)
       } catch {
         if (!cancelled) toast.error("Failed to load application details.")
-      } finally {
-        if (!cancelled) setDetailLoading(false)
       }
     })()
     return () => {
@@ -141,7 +138,9 @@ export default function CoverLetterGenerator() {
       fetchScore(record.id)
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Failed to generate cover letter. Please try again."
+        error instanceof Error
+          ? error.message
+          : "Failed to generate cover letter. Please try again."
       toast.error(message)
     } finally {
       setLoading(false)
@@ -237,275 +236,247 @@ export default function CoverLetterGenerator() {
         </Button>
       </div>
 
-      <div className="grid gap-8 md:grid-cols-2">
-        {/* Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Inputs</CardTitle>
-          </CardHeader>
+      <div className="space-y-6">
+        {/* Inputs — single compact row so the letter gets maximum height */}
+        <Card className="py-4">
           <CardContent>
-            <form onSubmit={generateLetter} className="space-y-6">
-              <div className="space-y-2">
-                <Label htmlFor="application">Job application</Label>
-                {appsLoading ? (
-                  <div className="bg-muted/40 h-9 w-full animate-pulse rounded-md border" />
-                ) : hasApps ? (
+            <form onSubmit={generateLetter} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="application">Job application</Label>
+                  {appsLoading ? (
+                    <div className="bg-muted/40 h-9 w-full animate-pulse rounded-md border" />
+                  ) : hasApps ? (
+                    <select
+                      id="application"
+                      className={SELECT_CLASS}
+                      value={appId}
+                      onChange={(e) => setAppId(e.target.value)}
+                      required
+                    >
+                      {apps.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.jobTitle} — {a.companyName}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-muted-foreground pt-2 text-sm">No applications yet.</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="tone">Tone</Label>
                   <select
-                    id="application"
+                    id="tone"
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value as CoverLetterTone)}
                     className={SELECT_CLASS}
-                    value={appId}
-                    onChange={(e) => setAppId(e.target.value)}
-                    required
+                    disabled={!hasApps}
                   >
-                    {apps.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.jobTitle} — {a.companyName}
+                    {TONES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
                       </option>
                     ))}
                   </select>
-                ) : (
-                  <div className="bg-muted/40 rounded-md border border-dashed p-3 text-sm">
-                    <p className="text-muted-foreground">
-                      Cover letters are generated from a job application.
-                    </p>
-                    <Link
-                      href="/application-tracker"
-                      className="text-primary mt-1 inline-block font-medium hover:underline"
-                    >
-                      Add a job application →
-                    </Link>
-                  </div>
-                )}
+                </div>
               </div>
 
-              {hasApps && (
-                <div className="bg-muted/30 space-y-2 rounded-lg border p-3 text-sm">
-                  {detailLoading ? (
-                    <p className="text-muted-foreground text-xs">Loading application…</p>
-                  ) : selectedApp ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <FileText className="text-muted-foreground size-4 shrink-0" />
-                        <span className="font-medium">
-                          {selectedApp.jobTitle} · {selectedApp.companyName}
-                        </span>
-                      </div>
-                      <p className="text-muted-foreground text-xs">
-                        {selectedApp.resumeVersion
-                          ? `Resume: v${selectedApp.resumeVersion.versionNumber}${
-                              applicantName ? ` · ${applicantName}` : ""
-                            }`
-                          : "No resume version linked to this application."}
-                      </p>
-                      {selectedApp.jobDescription ? (
-                        <p className="text-muted-foreground line-clamp-3 text-xs whitespace-pre-wrap">
-                          {selectedApp.jobDescription}
-                        </p>
-                      ) : (
-                        <p className="text-muted-foreground text-xs italic">
-                          This application has no job description saved.
-                        </p>
-                      )}
-                    </>
-                  ) : null}
+              <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+                <div className="space-y-1.5">
+                  <Label htmlFor="customInstructions">
+                    Extra instructions{" "}
+                    <span className="text-muted-foreground font-normal">(optional)</span>
+                  </Label>
+                  <Input
+                    id="customInstructions"
+                    value={customInstructions}
+                    onChange={(e) => setCustomInstructions(e.target.value)}
+                    maxLength={800}
+                    placeholder="e.g. Emphasize leadership; keep under 250 words"
+                  />
+                </div>
+
+                <Button type="submit" disabled={loading || !appId} className="w-full lg:w-auto">
+                  {loading ? "Generating..." : "Generate"}
+                </Button>
+              </div>
+
+              {!appsLoading && !hasApps && (
+                <div className="bg-muted/40 rounded-md border border-dashed p-3 text-sm">
+                  <p className="text-muted-foreground">
+                    Cover letters are generated from a job application.
+                  </p>
+                  <Link
+                    href="/application-tracker"
+                    className="text-primary mt-1 inline-block font-medium hover:underline"
+                  >
+                    Add a job application →
+                  </Link>
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label htmlFor="tone">Tone</Label>
-                <select
-                  id="tone"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value as CoverLetterTone)}
-                  className={SELECT_CLASS}
-                >
-                  {TONES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="customInstructions">
-                  Extra instructions{" "}
-                  <span className="text-muted-foreground font-normal">(optional)</span>
-                </Label>
-                <textarea
-                  id="customInstructions"
-                  value={customInstructions}
-                  onChange={(e) => setCustomInstructions(e.target.value)}
-                  rows={3}
-                  maxLength={800}
-                  className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[84px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                  placeholder="e.g. Emphasize my leadership experience; keep it under 250 words"
-                />
-              </div>
-
-              <Button type="submit" disabled={loading || !appId} className="w-full">
-                {loading ? "Generating..." : "Generate Cover Letter"}
-              </Button>
+              {selectedApp && (!selectedApp.resumeVersion || !selectedApp.jobDescription) && (
+                <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                  <TriangleAlert className="size-3.5 shrink-0" />
+                  {!selectedApp.resumeVersion && !selectedApp.jobDescription
+                    ? "This application has no resume or job description — the letter will be generic."
+                    : !selectedApp.resumeVersion
+                      ? "No resume linked to this application — the letter won't reflect your background."
+                      : "This application has no job description — the letter will be generic."}
+                </p>
+              )}
             </form>
           </CardContent>
         </Card>
 
-        {/* Preview */}
-        <div className="relative h-full perspective-[1000px]">
-          <div
-            className={cn(
-              "relative h-full transition-transform duration-500 transform-3d",
-              isEditMode ? "transform-[rotateY(180deg)]" : ""
-            )}
-          >
-            {/* Preview Face */}
-            <div className="absolute inset-0 backface-hidden">
-              <Card className="relative flex h-full flex-col overflow-hidden">
-                <CardHeader className="flex flex-row items-center justify-between gap-2">
-                  <CardTitle className="flex items-center gap-2">
-                    <span>Generated Letter</span>
-                    {letter && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="inline-flex">
-                            <AnimatedCircularProgressBar
-                              value={scoreData?.overallScore ?? 0}
-                              gaugePrimaryColor="green"
-                              gaugeSecondaryColor="rgba(0, 0, 0, 0.1)"
-                              className="size-8 shrink-0 [&>span]:text-[12px]"
-                            />
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {scoreLoading
-                            ? "Getting score…"
-                            : scoreData != null
-                              ? `Score: ${scoreData.overallScore}`
-                              : "Score"}
-                        </TooltipContent>
-                      </Tooltip>
-                    )}
-                  </CardTitle>
-
-                  <ButtonGroup>
-                    {letter && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={handleEdit}
-                            aria-label="Edit letter"
-                          >
-                            <Pencil />
-                            <span className="sr-only">Edit</span>
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Edit the letter</TooltipContent>
-                      </Tooltip>
-                    )}
+        {/* Letter — full width below the inputs. Plain conditional render (no
+            3D flip: a preserve-3d ancestor disables overflow scrolling). */}
+        <div>
+          {!isEditMode ? (
+            <Card className="relative flex max-h-[80vh] min-h-136 flex-col overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle className="flex items-center gap-2">
+                  <span>Generated Letter</span>
+                  {letter && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={copyToClipboard}
-                          aria-label="Copy to clipboard"
-                          disabled={!letter}
-                        >
-                          <Copy />
-                          <span className="sr-only">Copy to clipboard</span>
-                        </Button>
+                        <span className="inline-flex">
+                          <AnimatedCircularProgressBar
+                            value={scoreData?.overallScore ?? 0}
+                            gaugePrimaryColor="green"
+                            gaugeSecondaryColor="rgba(0, 0, 0, 0.1)"
+                            className="size-8 shrink-0 [&>span]:text-[12px]"
+                          />
+                        </span>
                       </TooltipTrigger>
-                      <TooltipContent>Copy to clipboard</TooltipContent>
+                      <TooltipContent>
+                        {scoreLoading
+                          ? "Getting score…"
+                          : scoreData != null
+                            ? `Score: ${scoreData.overallScore}`
+                            : "Score"}
+                      </TooltipContent>
                     </Tooltip>
-                  </ButtonGroup>
-                </CardHeader>
-                <CardContent className="flex-1 space-y-4 overflow-y-auto">
-                  {letter ? (
-                    <div className="space-y-4">
-                      <div
-                        id="cover-letter-preview"
-                        className="bg-muted/30 rounded-lg border p-4 text-sm leading-relaxed font-normal whitespace-pre-wrap"
-                      >
-                        {letter}
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-sm italic">
-                      Pick a job application and click Generate to create your cover letter.
-                    </p>
                   )}
-                </CardContent>
-                <CardFooter className="flex justify-end">
-                  <Button
-                    onClick={downloadCoverLetterPDF}
-                    variant={letter ? "default" : "outline"}
-                    disabled={!letter || pdfDownloading}
-                  >
-                    <Download />
-                    {pdfDownloading ? "Generating…" : "Download"}
-                  </Button>
-                </CardFooter>
-                <BorderBeam
-                  duration={6}
-                  size={400}
-                  className="from-transparent via-red-500 to-transparent"
-                  style={{ display: letter ? "block" : "none" }}
-                />
-                <BorderBeam
-                  duration={6}
-                  delay={3}
-                  size={400}
-                  className="from-transparent via-blue-500 to-transparent"
-                  style={{ display: letter ? "block" : "none" }}
-                />
-              </Card>
-            </div>
+                </CardTitle>
 
-            {/* Edit Face */}
-            <div className="absolute inset-0 transform-[rotateY(180deg)] backface-hidden">
-              <Card className="flex h-full min-h-0 flex-col">
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Edit Letter</CardTitle>
-                  <ButtonGroup>
+                <ButtonGroup>
+                  {letter && (
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={handleCancel}
-                          aria-label="Cancel"
+                          onClick={handleEdit}
+                          aria-label="Edit letter"
                         >
-                          <X />
+                          <Pencil />
+                          <span className="sr-only">Edit</span>
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>Cancel</TooltipContent>
+                      <TooltipContent>Edit the letter</TooltipContent>
                     </Tooltip>
-                  </ButtonGroup>
-                </CardHeader>
-                <CardContent className="flex min-h-0 flex-1 flex-col">
-                  <Textarea
-                    value={editedLetter}
-                    onChange={(e) => setEditedLetter(e.target.value)}
-                    className={cn(
-                      "bg-muted/20 min-h-0 flex-1 resize-none text-sm leading-relaxed font-normal"
-                    )}
-                    placeholder="Edit your cover letter here..."
-                  />
-                </CardContent>
-                <CardFooter className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={handleCancel}>
-                    Cancel
-                  </Button>
-                  <Button onClick={handleSave} disabled={editedLetter === letter}>
-                    <Save />
-                    Save
-                  </Button>
-                </CardFooter>
-              </Card>
-            </div>
-          </div>
+                  )}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={copyToClipboard}
+                        aria-label="Copy to clipboard"
+                        disabled={!letter}
+                      >
+                        <Copy />
+                        <span className="sr-only">Copy to clipboard</span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Copy to clipboard</TooltipContent>
+                  </Tooltip>
+                </ButtonGroup>
+              </CardHeader>
+              <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+                {letter ? (
+                  <div className="space-y-4">
+                    <div
+                      id="cover-letter-preview"
+                      className="bg-muted/30 rounded-lg border p-4 text-sm leading-relaxed font-normal whitespace-pre-wrap"
+                    >
+                      {letter}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-sm italic">
+                    Pick a job application and click Generate to create your cover letter.
+                  </p>
+                )}
+              </CardContent>
+              <CardFooter className="flex justify-end">
+                <Button
+                  onClick={downloadCoverLetterPDF}
+                  variant={letter ? "default" : "outline"}
+                  disabled={!letter || pdfDownloading}
+                >
+                  <Download />
+                  {pdfDownloading ? "Generating…" : "Download"}
+                </Button>
+              </CardFooter>
+              <BorderBeam
+                duration={6}
+                size={400}
+                className="from-transparent via-red-500 to-transparent"
+                style={{ display: letter ? "block" : "none" }}
+              />
+              <BorderBeam
+                duration={6}
+                delay={3}
+                size={400}
+                className="from-transparent via-blue-500 to-transparent"
+                style={{ display: letter ? "block" : "none" }}
+              />
+            </Card>
+          ) : (
+            <Card className="flex max-h-[80vh] min-h-136 flex-col">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Edit Letter</CardTitle>
+                <ButtonGroup>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleCancel}
+                        aria-label="Cancel"
+                      >
+                        <X />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Cancel</TooltipContent>
+                  </Tooltip>
+                </ButtonGroup>
+              </CardHeader>
+              <CardContent className="flex min-h-0 flex-1 flex-col">
+                <Textarea
+                  value={editedLetter}
+                  onChange={(e) => setEditedLetter(e.target.value)}
+                  className={cn(
+                    "bg-muted/20 min-h-0 flex-1 resize-none text-sm leading-relaxed font-normal"
+                  )}
+                  placeholder="Edit your cover letter here..."
+                />
+              </CardContent>
+              <CardFooter className="flex justify-end gap-2">
+                <Button variant="outline" onClick={handleCancel}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSave} disabled={editedLetter === letter}>
+                  <Save />
+                  Save
+                </Button>
+              </CardFooter>
+            </Card>
+          )}
         </div>
       </div>
     </>
