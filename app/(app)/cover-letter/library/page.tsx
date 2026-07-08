@@ -2,7 +2,17 @@
 
 import { pdf } from "@react-pdf/renderer"
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { Download, FileStack, Loader2, MoreVertical, Plus, RefreshCw, Trash2 } from "lucide-react"
+import {
+  CalendarPlus,
+  Download,
+  FileStack,
+  Loader2,
+  MoreVertical,
+  PencilLine,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -22,7 +32,7 @@ import { CoverLetterDocument } from "../_components/pdf-layout"
 
 function relativeTime(value: string) {
   try {
-    return formatDistanceToNow(parseISO(value), { addSuffix: true })
+    return formatDistanceToNow(parseISO(value), { addSuffix: false })
   } catch {
     return ""
   }
@@ -217,11 +227,23 @@ export default function CoverLetterLibraryPage() {
                           {wordCount(letter.content)} words
                         </span>
                       </div>
-                      <p className="text-muted-foreground/80 text-xs">
-                        {letter.createdAt === letter.updatedAt
-                          ? `Created ${relativeTime(letter.createdAt)}`
-                          : `Updated ${relativeTime(letter.updatedAt)}`}
-                      </p>
+                      {letter.createdAt === letter.updatedAt ? (
+                        <p
+                          className="text-muted-foreground/80 flex items-center gap-1 text-xs"
+                          title="Created"
+                        >
+                          <CalendarPlus className="size-3 shrink-0" />
+                          {relativeTime(letter.createdAt)}
+                        </p>
+                      ) : (
+                        <p
+                          className="text-muted-foreground/80 flex items-center gap-1 text-xs"
+                          title="Updated"
+                        >
+                          <PencilLine className="size-3 shrink-0" />
+                          {relativeTime(letter.updatedAt)}
+                        </p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
