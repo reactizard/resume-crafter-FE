@@ -88,10 +88,12 @@ export default function DashboardPage() {
       ...coverLetters.map((c) => ({
         id: `c-${c.id}`,
         kind: "cover-letter" as const,
-        title: `${c.jobTitle} @ ${c.companyName}`,
+        title: c.jobApplication
+          ? `${c.jobApplication.jobTitle} @ ${c.jobApplication.companyName}`
+          : "Cover letter",
         subtitle: "Cover letter",
         createdAt: new Date(c.createdAt),
-        href: "/cover-letter",
+        href: `/cover-letter/${c.id}`,
       })),
     ]
     return items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 8)

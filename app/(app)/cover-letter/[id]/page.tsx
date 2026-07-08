@@ -97,12 +97,18 @@ export default function CoverLetterDetailPage() {
     if (!letter) return
     setPdfDownloading(true)
     try {
+      const app = letter.jobApplication
+      const applicantName =
+        typeof app?.resumeVersion?.resumeData?.name === "string"
+          ? app.resumeVersion.resumeData.name
+          : ""
+      const company = app?.companyName ?? ""
       const blob = await pdf(
         <CoverLetterDocument
           data={{
-            name: (letter.resumeData?.name as string) || "",
-            company: letter.companyName,
-            jobTitle: letter.jobTitle,
+            name: applicantName,
+            company,
+            jobTitle: app?.jobTitle,
             body: letter.content,
           }}
         />
@@ -110,7 +116,7 @@ export default function CoverLetterDetailPage() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url
-      link.download = `Cover_Letter_${letter.companyName.replace(/\s+/g, "_")}.pdf`
+      link.download = `Cover_Letter_${(company || "letter").replace(/\s+/g, "_")}.pdf`
       link.click()
       URL.revokeObjectURL(url)
       toast.success("PDF downloaded")
@@ -156,8 +162,12 @@ export default function CoverLetterDetailPage() {
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{letter.jobTitle}</h1>
-            <p className="text-muted-foreground text-sm">{letter.companyName}</p>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {letter.jobApplication?.jobTitle ?? "Cover letter"}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {letter.jobApplication?.companyName ?? "—"}
+            </p>
           </div>
           {score != null && (
             <div className="flex items-center gap-2">

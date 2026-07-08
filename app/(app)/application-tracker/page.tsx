@@ -1,7 +1,7 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { FileText, NotebookTabs, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react"
+import { FileText, NotebookTabs, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -203,6 +203,18 @@ export default function ApplicationTrackerPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Generate cover letter"
+                          title="Generate cover letter"
+                          className="text-muted-foreground hover:text-primary"
+                          asChild
+                        >
+                          <Link href={`/cover-letter?applicationId=${app.id}`}>
+                            <Sparkles className="size-4" />
+                          </Link>
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"

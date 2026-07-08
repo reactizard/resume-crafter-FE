@@ -127,8 +127,12 @@ export default function CoverLetterLibraryPage() {
               <Link href={`/cover-letter/${letter.id}`}>
                 <Card className="hover:border-primary/30 h-full transition-colors hover:shadow-md">
                   <CardHeader>
-                    <CardTitle className="truncate text-base">{letter.jobTitle}</CardTitle>
-                    <p className="text-muted-foreground truncate text-sm">{letter.companyName}</p>
+                    <CardTitle className="truncate text-base">
+                      {letter.jobApplication?.jobTitle ?? "Cover letter"}
+                    </CardTitle>
+                    <p className="text-muted-foreground truncate text-sm">
+                      {letter.jobApplication?.companyName ?? "—"}
+                    </p>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">
@@ -151,7 +155,11 @@ export default function CoverLetterLibraryPage() {
         title="Delete cover letter?"
         description={
           deleteTarget
-            ? `This permanently deletes the ${deleteTarget.jobTitle} @ ${deleteTarget.companyName} cover letter. This can't be undone.`
+            ? `This permanently deletes the ${
+                deleteTarget.jobApplication
+                  ? `${deleteTarget.jobApplication.jobTitle} @ ${deleteTarget.jobApplication.companyName} `
+                  : ""
+              }cover letter. This can't be undone.`
             : undefined
         }
         confirmLabel={isDeleting ? "Deleting..." : "Delete"}

@@ -1,16 +1,28 @@
 import { api } from "./api"
+import type { ResumeVersion } from "./resume.service"
+
+export type CoverLetterTone = "PROFESSIONAL" | "CONVERSATIONAL" | "ENTHUSIASTIC" | "CONCISE"
+
+// The parent application data the backend joins onto every cover letter so
+// the client can label it and render the applicant's name in the PDF. The
+// CoverLetter row no longer stores job title / company / resume itself.
+export interface CoverLetterApplicationRef {
+  jobTitle: string
+  companyName: string
+  jobDescription?: string
+  resumeVersion?: Pick<ResumeVersion, "resumeData"> | null
+}
 
 export interface CoverLetter {
   id: string
   userId: string
-  jobTitle: string
-  companyName: string
+  jobApplicationId: string
   content: string
-  resumeData?: Record<string, unknown>
-  jobDescription?: string
-  customInstructions?: string
+  tone: CoverLetterTone
+  customInstructions: string
   createdAt: string
   updatedAt: string
+  jobApplication?: CoverLetterApplicationRef | null
 }
 
 export interface CoverLetterScore {
@@ -19,18 +31,17 @@ export interface CoverLetterScore {
   feedback?: unknown
 }
 
-export interface CreateCoverLetterPayload {
-  jobTitle: string
-  companyName: string
-  jobDescription: string
-  resumeData: Record<string, unknown>
+// A cover letter is always generated in the context of a job application,
+// which already holds the JD, company, job title, and resume version.
+export interface GenerateCoverLetterPayload {
+  tone?: CoverLetterTone
   customInstructions?: string
 }
 
 export interface UpdateCoverLetterPayload {
   content?: string
-  jobTitle?: string
-  companyName?: string
+  tone?: CoverLetterTone
+  customInstructions?: string
 }
 
 interface ListEnvelope<T> {
@@ -50,16 +61,27 @@ export const coverLetterService = {
     return response.data ?? []
   },
 
+  listCoverLettersForApplication: async (jobApplicationId: string): Promise<CoverLetter[]> => {
+    const response = await api<ListEnvelope<CoverLetter>>(
+      `job-applications/${jobApplicationId}/cover-letters`,
+      { method: "GET" }
+    )
+    return response.data ?? []
+  },
+
   getCoverLetter: async (id: string): Promise<CoverLetter> => {
     const response = await api<Envelope<CoverLetter>>(`cover-letters/${id}`, { method: "GET" })
     return response.data
   },
 
-  createCoverLetter: async (payload: CreateCoverLetterPayload): Promise<CoverLetter> => {
-    const response = await api<Envelope<CoverLetter>>("cover-letters", {
-      method: "POST",
-      body: payload,
-    })
+  generateForApplication: async (
+    jobApplicationId: string,
+    payload: GenerateCoverLetterPayload
+  ): Promise<CoverLetter> => {
+    const response = await api<Envelope<CoverLetter>>(
+      `job-applications/${jobApplicationId}/cover-letters`,
+      { method: "POST", body: payload }
+    )
     return response.data
   },
 

@@ -6,87 +6,113 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { api } from "@/services/api"
-import { coverLetterService } from "@/services/cover-letter.service"
-import { pdf } from "@react-pdf/renderer"
 import {
-  ChevronDownIcon,
-  Copy,
-  Download,
-  ExternalLink,
-  FileSpreadsheet,
-  Pencil,
-  Save,
-  X,
-} from "lucide-react"
+  coverLetterService,
+  type CoverLetter,
+  type CoverLetterTone,
+} from "@/services/cover-letter.service"
+import { jobApplicationService, type JobApplication } from "@/services/job-application.service"
+import { pdf } from "@react-pdf/renderer"
+import { Copy, Download, ExternalLink, FileText, Pencil, Save, X } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 import { CoverLetterDocument } from "./_components/pdf-layout"
 
-const Tone = {
-  professional: "Professional",
-  confident: "Confident & Modern",
-  warm: "Warm & Approachable",
-  concise: "Concise & Direct",
-  friendly: "Friendly & Approachable",
-  formal: "Formal & Professional",
-  creative: "Creative & Engaging",
+const TONES: { value: CoverLetterTone; label: string }[] = [
+  { value: "PROFESSIONAL", label: "Professional" },
+  { value: "CONVERSATIONAL", label: "Conversational" },
+  { value: "ENTHUSIASTIC", label: "Enthusiastic" },
+  { value: "CONCISE", label: "Concise" },
+]
+
+const SELECT_CLASS =
+  "border-input bg-background text-foreground ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+
+function resumeName(app: JobApplication | null): string {
+  const name = app?.resumeVersion?.resumeData?.name
+  return typeof name === "string" ? name : ""
 }
 
 export default function CoverLetterGenerator() {
-  const [formData, setFormData] = useState({
-    name: "",
-    jobTitle: "",
-    company: "",
-    jobDescription: "",
-    yearsExperience: "2–4",
-    keyAchievement: "",
-    tone: Tone.professional,
-  })
+  const [apps, setApps] = useState<JobApplication[]>([])
+  const [appsLoading, setAppsLoading] = useState(true)
+  const [appId, setAppId] = useState("")
+  const [selectedApp, setSelectedApp] = useState<JobApplication | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+
+  const [tone, setTone] = useState<CoverLetterTone>("PROFESSIONAL")
+  const [customInstructions, setCustomInstructions] = useState("")
 
   const [letter, setLetter] = useState("")
-  const [savedId, setSavedId] = useState<string | null>(null)
+  const [generated, setGenerated] = useState<CoverLetter | null>(null)
   const [editedLetter, setEditedLetter] = useState("")
   const [loading, setLoading] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
-  const [scoreData, setScoreData] = useState<{
-    overallScore: number
-    breakdown?: unknown
-    feedback?: unknown
-  } | null>(null)
+  const [scoreData, setScoreData] = useState<{ overallScore: number } | null>(null)
   const [scoreLoading, setScoreLoading] = useState(false)
+  const [pdfDownloading, setPdfDownloading] = useState(false)
 
-  const fetchScore = async (content: string) => {
-    if (!content?.trim()) return
+  // Load applications and preselect the one passed via ?applicationId= (the
+  // Application Tracker deep-links here), falling back to the most recent.
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const list = await jobApplicationService.listJobApplications()
+        if (cancelled) return
+        setApps(list)
+        const preselect =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("applicationId")
+            : null
+        const initial = (preselect && list.find((a) => a.id === preselect)?.id) || list[0]?.id || ""
+        setAppId(initial)
+      } catch {
+        if (!cancelled) toast.error("Failed to load job applications.")
+      } finally {
+        if (!cancelled) setAppsLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Fetch the full application (with its resume version) so we can show the
+  // read-only context and use the applicant's name in the PDF.
+  useEffect(() => {
+    if (!appId) {
+      setSelectedApp(null)
+      return
+    }
+    let cancelled = false
+    setDetailLoading(true)
+    void (async () => {
+      try {
+        const detail = await jobApplicationService.getJobApplication(appId)
+        if (!cancelled) setSelectedApp(detail)
+      } catch {
+        if (!cancelled) toast.error("Failed to load application details.")
+      } finally {
+        if (!cancelled) setDetailLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [appId])
+
+  const fetchScore = async (id: string) => {
     setScoreLoading(true)
     setScoreData(null)
     try {
-      const res = await api<{
-        status: number
-        data: { overallScore: number; breakdown?: unknown; feedback?: unknown }
-      }>("cover-letters/score", {
-        method: "POST",
-        body: {
-          content,
-          jobTitle: formData.jobTitle,
-          companyName: formData.company,
-          jobDescription: formData.jobDescription || undefined,
-        },
-      })
-      if (res.data) setScoreData(res.data)
+      const result = await coverLetterService.scoreCoverLetterById(id)
+      setScoreData({ overallScore: result.overallScore })
     } catch {
       setScoreData(null)
       toast.error("Could not load cover letter score")
@@ -95,46 +121,24 @@ export default function CoverLetterGenerator() {
     }
   }
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-  }
-
   const generateLetter = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!appId) {
+      toast.error("Select a job application to base the letter on.")
+      return
+    }
     setLoading(true)
-    setSavedId(null)
+    setGenerated(null)
+    setScoreData(null)
     try {
-      const customInstructions = [
-        formData.tone ? `Tone: ${formData.tone}` : undefined,
-        formData.yearsExperience ? `Years of experience: ${formData.yearsExperience}` : undefined,
-        formData.keyAchievement ? `Key achievement: ${formData.keyAchievement}` : undefined,
-      ]
-        .filter(Boolean)
-        .join(" | ")
-
-      const record = await coverLetterService.createCoverLetter({
-        jobTitle: formData.jobTitle,
-        companyName: formData.company,
-        jobDescription: formData.jobDescription,
-        resumeData: {
-          name: formData.name || undefined,
-          skills: [],
-          experience: [],
-          education: [],
-        },
-        customInstructions: customInstructions || undefined,
+      const record = await coverLetterService.generateForApplication(appId, {
+        tone,
+        customInstructions: customInstructions.trim() || undefined,
       })
-
-      if (!record.content) {
-        throw new Error("No cover letter returned")
-      }
-
+      if (!record.content) throw new Error("No cover letter returned")
       setLetter(record.content)
-      setSavedId(record.id)
-      fetchScore(record.content)
+      setGenerated(record)
+      fetchScore(record.id)
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to generate cover letter. Please try again."
@@ -154,12 +158,23 @@ export default function CoverLetterGenerator() {
     setIsEditMode(true)
   }
 
-  const handleSave = () => {
+  // Edits persist to the backend (the letter is already saved) so the stored
+  // copy and its score stay in sync with what's on screen.
+  const handleSave = async () => {
+    if (!generated) return
     const nextLetter = editedLetter
-    setLetter(nextLetter)
-    setIsEditMode(false)
-    toast.success("Cover letter saved!")
-    fetchScore(nextLetter)
+    try {
+      const updated = await coverLetterService.updateCoverLetter(generated.id, {
+        content: nextLetter,
+      })
+      setLetter(updated.content)
+      setGenerated(updated)
+      setIsEditMode(false)
+      toast.success("Cover letter saved!")
+      fetchScore(updated.id)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save changes.")
+    }
   }
 
   const handleCancel = () => {
@@ -167,7 +182,9 @@ export default function CoverLetterGenerator() {
     setEditedLetter("")
   }
 
-  const [pdfDownloading, setPdfDownloading] = useState(false)
+  const applicantName = resumeName(selectedApp) || resumeName(null)
+  const company = selectedApp?.companyName || generated?.jobApplication?.companyName || ""
+  const jobTitle = selectedApp?.jobTitle || generated?.jobApplication?.jobTitle || ""
 
   const downloadCoverLetterPDF = async () => {
     if (!letter) return
@@ -175,18 +192,15 @@ export default function CoverLetterGenerator() {
     try {
       const blob = await pdf(
         <CoverLetterDocument
-          data={{
-            name: formData.name,
-            company: formData.company,
-            jobTitle: formData.jobTitle || undefined,
-            body: letter,
-          }}
+          data={{ name: applicantName, company, jobTitle: jobTitle || undefined, body: letter }}
         />
       ).toBlob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
+      const safeName = (applicantName || "Cover").replace(/\s+/g, "_")
+      const safeCompany = (company || "Letter").replace(/\s+/g, "_")
       link.href = url
-      link.download = `${formData.name.replace(/\s+/g, "_")}_Cover_Letter_${formData.company.replace(/\s+/g, "_")}.pdf`
+      link.download = `${safeName}_Cover_Letter_${safeCompany}.pdf`
       link.click()
       URL.revokeObjectURL(url)
       toast.success("PDF downloaded")
@@ -198,17 +212,19 @@ export default function CoverLetterGenerator() {
     }
   }
 
+  const hasApps = apps.length > 0
+
   return (
     <>
       <div className="mb-8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-foreground mb-2 text-2xl font-bold">Smart Cover Letter Generator</h1>
           <p className="text-muted-foreground">
-            Turn any job description into a personalized cover letter in seconds.
+            Pick a job application — the letter is written from its description and your resume.
           </p>
-          {savedId && (
+          {generated?.id && (
             <Link
-              href={`/cover-letter/${savedId}`}
+              href={`/cover-letter/${generated.id}`}
               className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline"
             >
               <ExternalLink className="size-3.5" />
@@ -230,103 +246,104 @@ export default function CoverLetterGenerator() {
           <CardContent>
             <form onSubmit={generateLetter} className="space-y-6">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="Shakil Ahmed"
-                  required
-                />
+                <Label htmlFor="application">Job application</Label>
+                {appsLoading ? (
+                  <div className="bg-muted/40 h-9 w-full animate-pulse rounded-md border" />
+                ) : hasApps ? (
+                  <select
+                    id="application"
+                    className={SELECT_CLASS}
+                    value={appId}
+                    onChange={(e) => setAppId(e.target.value)}
+                    required
+                  >
+                    {apps.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.jobTitle} — {a.companyName}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="bg-muted/40 rounded-md border border-dashed p-3 text-sm">
+                    <p className="text-muted-foreground">
+                      Cover letters are generated from a job application.
+                    </p>
+                    <Link
+                      href="/application-tracker"
+                      className="text-primary mt-1 inline-block font-medium hover:underline"
+                    >
+                      Add a job application →
+                    </Link>
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="jobTitle">Job Title</Label>
-                <Input
-                  id="jobTitle"
-                  type="text"
-                  name="jobTitle"
-                  value={formData.jobTitle}
-                  onChange={handleChange}
-                  placeholder="Frontend Developer"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="company">Company</Label>
-                <Input
-                  id="company"
-                  type="text"
-                  name="company"
-                  value={formData.company}
-                  onChange={handleChange}
-                  placeholder="TechVision Ltd"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="jobDescription">Job Description</Label>
-                <textarea
-                  id="jobDescription"
-                  name="jobDescription"
-                  value={formData.jobDescription}
-                  onChange={handleChange}
-                  rows={4}
-                  className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[96px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                  placeholder="Paste or summarize the job description here"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="yearsExperience">Years of Experience</Label>
-                <Input
-                  id="yearsExperience"
-                  type="text"
-                  name="yearsExperience"
-                  value={formData.yearsExperience}
-                  onChange={handleChange}
-                  placeholder="3+"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="keyAchievement">One Key Achievement / Strength</Label>
-                <textarea
-                  id="keyAchievement"
-                  name="keyAchievement"
-                  value={formData.keyAchievement}
-                  onChange={handleChange}
-                  rows={3}
-                  className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[84px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-                  placeholder="• Increased conversion rate by 34% through UX improvements"
-                />
-              </div>
+              {hasApps && (
+                <div className="bg-muted/30 space-y-2 rounded-lg border p-3 text-sm">
+                  {detailLoading ? (
+                    <p className="text-muted-foreground text-xs">Loading application…</p>
+                  ) : selectedApp ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <FileText className="text-muted-foreground size-4 shrink-0" />
+                        <span className="font-medium">
+                          {selectedApp.jobTitle} · {selectedApp.companyName}
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground text-xs">
+                        {selectedApp.resumeVersion
+                          ? `Resume: v${selectedApp.resumeVersion.versionNumber}${
+                              applicantName ? ` · ${applicantName}` : ""
+                            }`
+                          : "No resume version linked to this application."}
+                      </p>
+                      {selectedApp.jobDescription ? (
+                        <p className="text-muted-foreground line-clamp-3 text-xs whitespace-pre-wrap">
+                          {selectedApp.jobDescription}
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground text-xs italic">
+                          This application has no job description saved.
+                        </p>
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="tone">Tone</Label>
                 <select
                   id="tone"
-                  name="tone"
-                  value={formData.tone}
-                  onChange={handleChange}
-                  className="border-input bg-background text-foreground ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value as CoverLetterTone)}
+                  className={SELECT_CLASS}
                 >
-                  {(Object.entries(Tone) as Array<[keyof typeof Tone, string]>).map(
-                    ([toneKey, toneLabel]) => (
-                      <option key={toneKey} value={toneKey}>
-                        {toneLabel}
-                      </option>
-                    )
-                  )}
+                  {TONES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <Button type="submit" disabled={loading} className="w-full">
+              <div className="space-y-2">
+                <Label htmlFor="customInstructions">
+                  Extra instructions{" "}
+                  <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
+                <textarea
+                  id="customInstructions"
+                  value={customInstructions}
+                  onChange={(e) => setCustomInstructions(e.target.value)}
+                  rows={3}
+                  maxLength={800}
+                  className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring flex min-h-[84px] w-full rounded-md border px-3 py-2 text-sm shadow-sm focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+                  placeholder="e.g. Emphasize my leadership experience; keep it under 250 words"
+                />
+              </div>
+
+              <Button type="submit" disabled={loading || !appId} className="w-full">
                 {loading ? "Generating..." : "Generate Cover Letter"}
               </Button>
             </form>
@@ -416,40 +433,19 @@ export default function CoverLetterGenerator() {
                     </div>
                   ) : (
                     <p className="text-muted-foreground text-sm italic">
-                      Fill in the form and click Generate to create your cover letter.
+                      Pick a job application and click Generate to create your cover letter.
                     </p>
                   )}
                 </CardContent>
                 <CardFooter className="flex justify-end">
-                  <ButtonGroup>
-                    <Button
-                      onClick={downloadCoverLetterPDF}
-                      variant={letter ? "default" : "outline"}
-                      disabled={!letter || pdfDownloading}
-                    >
-                      <Download />
-                      {pdfDownloading ? "Generating…" : "Download"}
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" disabled={!letter}>
-                          <ChevronDownIcon />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="[--radius:1rem]">
-                        <DropdownMenuGroup>
-                          {/* <DropdownMenuItem>
-                              <Files />
-                              PDF
-                            </DropdownMenuItem> */}
-                          <DropdownMenuItem>
-                            <FileSpreadsheet />
-                            DOCX
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </ButtonGroup>
+                  <Button
+                    onClick={downloadCoverLetterPDF}
+                    variant={letter ? "default" : "outline"}
+                    disabled={!letter || pdfDownloading}
+                  >
+                    <Download />
+                    {pdfDownloading ? "Generating…" : "Download"}
+                  </Button>
                 </CardFooter>
                 <BorderBeam
                   duration={6}
@@ -461,7 +457,6 @@ export default function CoverLetterGenerator() {
                   duration={6}
                   delay={3}
                   size={400}
-                  //borderWidth={2}
                   className="from-transparent via-blue-500 to-transparent"
                   style={{ display: letter ? "block" : "none" }}
                 />
