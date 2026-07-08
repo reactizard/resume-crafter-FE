@@ -203,11 +203,11 @@ export default function CoverLetterLibraryPage() {
                     <CardTitle className="truncate text-base">
                       {letter.jobApplication?.companyName ?? "—"}
                     </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">
-                      {letter.content}
+                    <p className="text-muted-foreground truncate text-sm">
+                      {letter.jobApplication?.jobTitle ?? "Cover letter"}
                     </p>
+                  </CardHeader>
+                  <CardContent>
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
