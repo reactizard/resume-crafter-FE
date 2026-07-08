@@ -1,12 +1,16 @@
 import { api } from "./api"
 import type { ResumeVersion } from "./resume.service"
 
+export type LocationType = "ONSITE" | "REMOTE" | "HYBRID"
+
 export interface JobApplication {
   id: string
   userId: string
   resumeVersionId: string | null
   jobTitle: string
   companyName: string
+  location: string
+  locationType: LocationType | null
   jobDescription: string
   notes: string
   createdAt: string
@@ -19,6 +23,8 @@ export interface CreateJobApplicationPayload {
   resumeVersionId: string
   jobTitle: string
   companyName: string
+  location?: string
+  locationType?: LocationType | null
   jobDescription?: string
   notes?: string
 }
@@ -49,9 +55,7 @@ export const jobApplicationService = {
     return response.data
   },
 
-  createJobApplication: async (
-    payload: CreateJobApplicationPayload
-  ): Promise<JobApplication> => {
+  createJobApplication: async (payload: CreateJobApplicationPayload): Promise<JobApplication> => {
     const response = await api<Envelope<JobApplication>>("job-applications", {
       method: "POST",
       body: payload,

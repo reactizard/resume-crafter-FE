@@ -49,11 +49,6 @@ const items = [
     icon: Home,
   },
   {
-    title: "Application Tracker",
-    url: "/application-tracker",
-    icon: NotebookTabs,
-  },
-  {
     title: "Resume Crafter",
     url: "/resume-crafter",
     icon: FileTerminal,
@@ -61,6 +56,11 @@ const items = [
       { title: "Resume Versions", url: "/resume/versions", icon: GitCompareArrows },
       { title: "Resume Review", url: "/resume/review", icon: Eye },
     ],
+  },
+  {
+    title: "Application Tracker",
+    url: "/application-tracker",
+    icon: NotebookTabs,
   },
   {
     title: "Cover Letter",

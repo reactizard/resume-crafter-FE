@@ -18,13 +18,20 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { resumeService } from "@/services/resume.service"
-import {
-  jobApplicationService,
-  type JobApplication,
-} from "@/services/job-application.service"
+import { jobApplicationService, type JobApplication } from "@/services/job-application.service"
 import { ApplicationFormSheet, type VersionGroup } from "./_components/application-form-sheet"
 
 type VersionMeta = { resumeId: string; resumeTitle: string; versionNumber: number }
+
+const LOCATION_TYPE_LABELS: Record<string, string> = {
+  ONSITE: "On-site",
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+}
+
+function locationLabel(app: JobApplication) {
+  return [app.location, LOCATION_TYPE_LABELS[app.locationType ?? ""]].filter(Boolean).join(" · ")
+}
 
 function relativeTime(value: string) {
   try {
@@ -122,7 +129,13 @@ export default function ApplicationTrackerPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={load} disabled={isLoading} aria-label="Refresh">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={load}
+            disabled={isLoading}
+            aria-label="Refresh"
+          >
             <RefreshCw className={isLoading ? "animate-spin" : undefined} />
           </Button>
           <Button onClick={openCreate}>
@@ -169,6 +182,7 @@ export default function ApplicationTrackerPage() {
               <TableRow>
                 <TableHead>Company</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Location</TableHead>
                 <TableHead>Resume</TableHead>
                 <TableHead>Applied</TableHead>
                 <TableHead>Notes</TableHead>
@@ -182,14 +196,17 @@ export default function ApplicationTrackerPage() {
                   <TableRow key={app.id}>
                     <TableCell className="font-medium">{app.companyName}</TableCell>
                     <TableCell>{app.jobTitle}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                      {locationLabel(app) || "—"}
+                    </TableCell>
                     <TableCell>
                       {meta ? (
                         <Link
                           href={`/resume/versions/${meta.resumeId}`}
                           className="text-primary inline-flex items-center gap-1 hover:underline"
                         >
-                          <FileText className="size-3.5" />
-                          v{meta.versionNumber} · {meta.resumeTitle}
+                          <FileText className="size-3.5" />v{meta.versionNumber} ·{" "}
+                          {meta.resumeTitle}
                         </Link>
                       ) : (
                         <span className="text-muted-foreground">—</span>

@@ -1,7 +1,7 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { Briefcase, Building2, ExternalLink, FileText, Loader2 } from "lucide-react"
+import { Briefcase, Building2, ExternalLink, FileText, Globe, Loader2, MapPin } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   jobApplicationService,
   type JobApplication,
+  type LocationType,
 } from "@/services/job-application.service"
 import type { ResumeVersion } from "@/services/resume.service"
 
@@ -52,6 +53,8 @@ export function ApplicationFormSheet({
 }) {
   const [jobTitle, setJobTitle] = useState("")
   const [companyName, setCompanyName] = useState("")
+  const [location, setLocation] = useState("")
+  const [locationType, setLocationType] = useState<LocationType | "">("")
   const [resumeVersionId, setResumeVersionId] = useState("")
   const [jobDescription, setJobDescription] = useState("")
   const [notes, setNotes] = useState("")
@@ -64,6 +67,8 @@ export function ApplicationFormSheet({
     if (!open) return
     setJobTitle(initial?.jobTitle ?? "")
     setCompanyName(initial?.companyName ?? "")
+    setLocation(initial?.location ?? "")
+    setLocationType(initial?.locationType ?? "")
     setResumeVersionId(initial?.resumeVersionId ?? versionGroups[0]?.versions[0]?.id ?? "")
     setJobDescription(initial?.jobDescription ?? "")
     setNotes(initial?.notes ?? "")
@@ -94,18 +99,27 @@ export function ApplicationFormSheet({
     if (!canSave) return
     setIsSaving(true)
     try {
-      const payload = {
+      const base = {
         resumeVersionId,
         jobTitle: jobTitle.trim(),
         companyName: companyName.trim(),
+        location: location.trim(),
         jobDescription: jobDescription.trim(),
         notes: notes.trim(),
       }
       if (initial) {
-        await jobApplicationService.updateJobApplication(initial.id, payload)
+        // Update allows clearing the work type back to null.
+        await jobApplicationService.updateJobApplication(initial.id, {
+          ...base,
+          locationType: locationType || null,
+        })
         toast.success("Application updated")
       } else {
-        await jobApplicationService.createJobApplication(payload)
+        // Create rejects an explicit null — omit the field when unset.
+        await jobApplicationService.createJobApplication({
+          ...base,
+          ...(locationType ? { locationType } : {}),
+        })
         toast.success("Application added")
       }
       onOpenChange(false)
@@ -128,9 +142,7 @@ export function ApplicationFormSheet({
               </div>
               <div>
                 <SheetTitle>{isEdit ? "Edit application" : "Add application"}</SheetTitle>
-                <SheetDescription>
-                  Track a role and the resume version you used.
-                </SheetDescription>
+                <SheetDescription>Track a role and the resume version you used.</SheetDescription>
               </div>
             </div>
           </SheetHeader>
@@ -168,6 +180,39 @@ export function ApplicationFormSheet({
                 </div>
               </div>
 
+              {/* Row 2: Location | Work type */}
+              <div className="space-y-2">
+                <Label htmlFor="location">Location</Label>
+                <div className="relative">
+                  <MapPin className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                  <Input
+                    id="location"
+                    className="pl-9"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Berlin, Germany"
+                    maxLength={200}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="locationType">Work type</Label>
+                <div className="relative">
+                  <Globe className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                  <select
+                    id="locationType"
+                    className={SELECT_CLASS}
+                    value={locationType}
+                    onChange={(e) => setLocationType(e.target.value as LocationType | "")}
+                  >
+                    <option value="">Not specified</option>
+                    <option value="ONSITE">On-site</option>
+                    <option value="REMOTE">Remote</option>
+                    <option value="HYBRID">Hybrid</option>
+                  </select>
+                </div>
+              </div>
+
               {/* Resume version — full width */}
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="resumeVersion">Resume version used</Label>
@@ -201,8 +246,8 @@ export function ApplicationFormSheet({
                         rel="noopener noreferrer"
                         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
                       >
-                        Attached: v{selectedMeta.versionNumber} · {selectedMeta.resumeTitle} · edited{" "}
-                        {relativeTime(selectedMeta.updatedAt)}
+                        Attached: v{selectedMeta.versionNumber} · {selectedMeta.resumeTitle} ·
+                        edited {relativeTime(selectedMeta.updatedAt)}
                         <ExternalLink className="size-3" />
                       </Link>
                     )}

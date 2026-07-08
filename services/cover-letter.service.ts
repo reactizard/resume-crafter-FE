@@ -1,4 +1,5 @@
 import { api } from "./api"
+import type { LocationType } from "./job-application.service"
 import type { ResumeVersion } from "./resume.service"
 
 export type CoverLetterTone = "PROFESSIONAL" | "CONVERSATIONAL" | "ENTHUSIASTIC" | "CONCISE"
@@ -9,6 +10,8 @@ export type CoverLetterTone = "PROFESSIONAL" | "CONVERSATIONAL" | "ENTHUSIASTIC"
 export interface CoverLetterApplicationRef {
   jobTitle: string
   companyName: string
+  location?: string
+  locationType?: LocationType | null
   jobDescription?: string
   resumeVersion?: Pick<ResumeVersion, "resumeData"> | null
 }

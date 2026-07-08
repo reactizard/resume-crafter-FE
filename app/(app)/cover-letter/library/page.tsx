@@ -7,6 +7,7 @@ import {
   Download,
   FileStack,
   Loader2,
+  MapPin,
   MoreVertical,
   PencilLine,
   Plus,
@@ -48,6 +49,17 @@ const TONE_LABELS: Record<string, string> = {
 function wordCount(content: string) {
   const words = content.trim().split(/\s+/).filter(Boolean)
   return words.length
+}
+
+const LOCATION_TYPE_LABELS: Record<string, string> = {
+  ONSITE: "On-site",
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+}
+
+function locationLabel(app: CoverLetter["jobApplication"]) {
+  if (!app) return ""
+  return [app.location, LOCATION_TYPE_LABELS[app.locationType ?? ""]].filter(Boolean).join(" · ")
 }
 
 export default function CoverLetterLibraryPage() {
@@ -216,6 +228,12 @@ export default function CoverLetterLibraryPage() {
                     <p className="text-muted-foreground truncate text-sm">
                       {letter.jobApplication?.jobTitle ?? "Cover letter"}
                     </p>
+                    {locationLabel(letter.jobApplication) && (
+                      <p className="text-muted-foreground/80 flex items-center gap-1 truncate text-xs">
+                        <MapPin className="size-3 shrink-0" />
+                        {locationLabel(letter.jobApplication)}
+                      </p>
+                    )}
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-1.5">
