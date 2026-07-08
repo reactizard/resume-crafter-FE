@@ -19,7 +19,6 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { authService } from "@/services/auth.service"
 import {
   Sidebar,
   SidebarContent,
@@ -34,6 +33,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
+import { authService } from "@/services/auth.service"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,13 +49,9 @@ const items = [
     icon: Home,
   },
   {
-    title: "Cover Letter",
-    url: "/cover-letter",
-    icon: FileText,
-    children: [
-      { title: "Generate", url: "/cover-letter", icon: Sparkles, exact: true },
-      { title: "Saved", url: "/cover-letter/library", icon: FileStack },
-    ],
+    title: "Application Tracker",
+    url: "/application-tracker",
+    icon: NotebookTabs,
   },
   {
     title: "Resume Crafter",
@@ -67,14 +63,18 @@ const items = [
     ],
   },
   {
+    title: "Cover Letter",
+    url: "/cover-letter",
+    icon: FileText,
+    children: [
+      { title: "Generate", url: "/cover-letter", icon: Sparkles, exact: true },
+      { title: "Saved", url: "/cover-letter/library", icon: FileStack },
+    ],
+  },
+  {
     title: "Interview Prep",
     url: "/interview-prep",
     icon: MessagesSquare,
-  },
-  {
-    title: "Application Tracker",
-    url: "/application-tracker",
-    icon: NotebookTabs,
   },
 ]
 
@@ -137,7 +137,8 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       onClick={() => setOpenKey((k) => (k === item.title ? null : item.title))}
                       isActive={
-                        openKey !== item.title && item.children.some((c) => isActive(c.url, c.exact))
+                        openKey !== item.title &&
+                        item.children.some((c) => isActive(c.url, c.exact))
                       }
                       className="cursor-pointer"
                     >
@@ -153,7 +154,10 @@ export function AppSidebar() {
                       <SidebarMenuSub>
                         {item.children.map((child) => (
                           <SidebarMenuSubItem key={child.title}>
-                            <SidebarMenuSubButton asChild isActive={isActive(child.url, child.exact)}>
+                            <SidebarMenuSubButton
+                              asChild
+                              isActive={isActive(child.url, child.exact)}
+                            >
                               <Link href={child.url}>
                                 {"icon" in child && child.icon ? (
                                   <child.icon className="size-4 shrink-0" />
