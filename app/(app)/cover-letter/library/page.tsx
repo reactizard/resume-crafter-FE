@@ -1,7 +1,8 @@
 "use client"
 
+import { pdf } from "@react-pdf/renderer"
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { FileStack, Plus, RefreshCw, Trash2 } from "lucide-react"
+import { Download, FileStack, Loader2, MoreVertical, Plus, RefreshCw, Trash2 } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -9,8 +10,15 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import { coverLetterService, type CoverLetter } from "@/services/cover-letter.service"
+import { CoverLetterDocument } from "../_components/pdf-layout"
 
 function relativeTime(value: string) {
   try {
@@ -20,12 +28,25 @@ function relativeTime(value: string) {
   }
 }
 
+const TONE_LABELS: Record<string, string> = {
+  PROFESSIONAL: "Professional",
+  CONVERSATIONAL: "Conversational",
+  ENTHUSIASTIC: "Enthusiastic",
+  CONCISE: "Concise",
+}
+
+function wordCount(content: string) {
+  const words = content.trim().split(/\s+/).filter(Boolean)
+  return words.length
+}
+
 export default function CoverLetterLibraryPage() {
   const [letters, setLetters] = useState<CoverLetter[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<CoverLetter | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setIsLoading(true)
@@ -43,6 +64,34 @@ export default function CoverLetterLibraryPage() {
   useEffect(() => {
     load()
   }, [load])
+
+  const handleDownload = async (letter: CoverLetter) => {
+    setDownloadingId(letter.id)
+    try {
+      const app = letter.jobApplication
+      const applicantName =
+        typeof app?.resumeVersion?.resumeData?.name === "string"
+          ? app.resumeVersion.resumeData.name
+          : ""
+      const company = app?.companyName ?? ""
+      const blob = await pdf(
+        <CoverLetterDocument
+          data={{ name: applicantName, company, jobTitle: app?.jobTitle, body: letter.content }}
+        />
+      ).toBlob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `Cover_Letter_${(company || "letter").replace(/\s+/g, "_")}.pdf`
+      link.click()
+      URL.revokeObjectURL(url)
+      toast.success("PDF downloaded")
+    } catch {
+      toast.error("Failed to generate PDF")
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -67,7 +116,13 @@ export default function CoverLetterLibraryPage() {
           <p className="text-muted-foreground text-sm">Your generated cover letters.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={load} disabled={isLoading} aria-label="Refresh">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={load}
+            disabled={isLoading}
+            aria-label="Refresh"
+          >
             <RefreshCw className={isLoading ? "animate-spin" : undefined} />
           </Button>
           <Button asChild>
@@ -115,32 +170,59 @@ export default function CoverLetterLibraryPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {letters.map((letter) => (
             <div key={letter.id} className="group relative">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(letter)}
-                aria-label="Delete cover letter"
-                title="Delete"
-                className="text-destructive bg-destructive/10 ring-destructive/25 hover:bg-destructive absolute top-2.5 right-2.5 z-20 inline-flex size-8 items-center justify-center rounded-md opacity-0 shadow-sm ring-1 transition-all group-hover:opacity-100 hover:scale-105 hover:text-white focus-visible:opacity-100"
-              >
-                <Trash2 className="size-4" />
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Cover letter options"
+                    className="text-muted-foreground hover:bg-muted absolute top-2.5 right-2.5 z-20 size-8"
+                    disabled={downloadingId === letter.id}
+                  >
+                    {downloadingId === letter.id ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <MoreVertical className="size-4" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => handleDownload(letter)}>
+                    <Download className="size-4" />
+                    Download PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteTarget(letter)}>
+                    <Trash2 className="size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Link href={`/cover-letter/${letter.id}`}>
                 <Card className="hover:border-primary/30 h-full transition-colors hover:shadow-md">
-                  <CardHeader>
+                  <CardHeader className="pr-12">
                     <CardTitle className="truncate text-base">
-                      {letter.jobApplication?.jobTitle ?? "Cover letter"}
-                    </CardTitle>
-                    <p className="text-muted-foreground truncate text-sm">
                       {letter.jobApplication?.companyName ?? "—"}
-                    </p>
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">
                       {letter.content}
                     </p>
-                    <p className="text-muted-foreground/80 text-xs">
-                      {relativeTime(letter.updatedAt)}
-                    </p>
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
+                          {TONE_LABELS[letter.tone] ?? letter.tone}
+                        </span>
+                        <span className="text-muted-foreground/80 text-xs">
+                          {wordCount(letter.content)} words
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground/80 text-xs">
+                        {letter.createdAt === letter.updatedAt
+                          ? `Created ${relativeTime(letter.createdAt)}`
+                          : `Updated ${relativeTime(letter.updatedAt)}`}
+                      </p>
+                    </div>
                   </CardContent>
                 </Card>
               </Link>
