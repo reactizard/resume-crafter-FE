@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authService } from "@/services/auth.service"
+import { GoogleSignIn } from "../_components/google-sign-in"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -85,6 +86,7 @@ export default function LoginPage() {
               {isSubmitting && <Loader2 className="animate-spin" />}
               {isSubmitting ? "Signing in..." : "Sign in"}
             </Button>
+            <GoogleSignIn disabled={isSubmitting} />
             <p className="text-muted-foreground text-center text-sm">
               Don&apos;t have an account?{" "}
               <Link

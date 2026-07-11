@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authService } from "@/services/auth.service"
+import { GoogleSignIn } from "../_components/google-sign-in"
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -122,6 +123,7 @@ export default function RegisterPage() {
               {isSubmitting && <Loader2 className="animate-spin" />}
               {isSubmitting ? "Creating account..." : "Create account"}
             </Button>
+            <GoogleSignIn disabled={isSubmitting} />
             <p className="text-muted-foreground text-center text-sm">
               Already have an account?{" "}
               <Link

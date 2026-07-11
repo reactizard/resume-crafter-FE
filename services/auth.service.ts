@@ -48,6 +48,17 @@ export const authService = {
     return response.data.user
   },
 
+  // `credential` is the Google ID token from the "Sign in with Google" button.
+  // The backend verifies it and sets the same httpOnly `jwt` cookie as
+  // email/password login, so nothing else in the client changes.
+  loginWithGoogle: async (credential: string): Promise<User> => {
+    const response = await api<AuthEnvelope>("auth/google", {
+      method: "POST",
+      body: { credential },
+    })
+    return response.data.user
+  },
+
   getCurrentUser: async (): Promise<User> => {
     const response = await api<MeEnvelope>("auth/me", { method: "GET" })
     return response.data.user
