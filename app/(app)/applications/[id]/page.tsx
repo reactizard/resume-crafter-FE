@@ -185,36 +185,39 @@ export default function ApplicationDetailPage() {
       <section className="space-y-3">
         <SectionHeader
           icon={FileText}
-          title="Cover Letters"
+          title="Cover Letter"
           action={
-            <Button size="sm" variant="outline" onClick={() => setCoverSheetOpen(true)}>
-              <Sparkles />
-              Generate
-            </Button>
+            coverLetters.length === 0 ? (
+              <Button size="sm" variant="outline" onClick={() => setCoverSheetOpen(true)}>
+                <Sparkles />
+                Generate
+              </Button>
+            ) : undefined
           }
         />
         {coverLetters.length === 0 ? (
           <Card>
             <CardContent className="text-muted-foreground py-8 text-center text-sm">
-              No cover letters for this role yet.
+              No cover letter for this role yet.
             </CardContent>
           </Card>
         ) : (
           <div className="space-y-2">
             {coverLetters.map((letter) => (
-              <Link
+              <button
                 key={letter.id}
-                href={`/cover-letter/${letter.id}`}
-                className="hover:border-primary/40 flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors"
+                type="button"
+                onClick={() => setCoverSheetOpen(true)}
+                className="hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Chip>{TONE_LABELS[letter.tone] ?? letter.tone}</Chip>
                   <span className="text-muted-foreground text-xs">
-                    {relativeTime(letter.updatedAt)}
+                    Updated {relativeTime(letter.updatedAt)}
                   </span>
                 </div>
                 <FileText className="text-muted-foreground size-4 shrink-0" />
-              </Link>
+              </button>
             ))}
           </div>
         )}

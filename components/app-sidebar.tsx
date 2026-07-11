@@ -4,7 +4,6 @@ import {
   ChevronRight,
   ChevronUp,
   FileTerminal,
-  FileText,
   GitCompareArrows,
   Home,
   MessagesSquare,
@@ -58,11 +57,6 @@ const items = [
     title: "Application Tracker",
     url: "/application-tracker",
     icon: NotebookTabs,
-  },
-  {
-    title: "Cover Letter",
-    url: "/cover-letter",
-    icon: FileText,
   },
   {
     title: "Interview Prep",

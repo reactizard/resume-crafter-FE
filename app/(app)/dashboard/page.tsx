@@ -93,7 +93,7 @@ export default function DashboardPage() {
           : "Cover letter",
         subtitle: "Cover letter",
         createdAt: new Date(c.createdAt),
-        href: `/cover-letter/${c.id}`,
+        href: `/applications/${c.jobApplicationId}`,
       })),
     ]
     return items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 8)
