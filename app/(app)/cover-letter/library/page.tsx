@@ -148,9 +148,9 @@ export default function CoverLetterLibraryPage() {
             <RefreshCw className={isLoading ? "animate-spin" : undefined} />
           </Button>
           <Button asChild>
-            <Link href="/cover-letter">
+            <Link href="/application-tracker">
               <Plus />
-              New Cover Letter
+              Generate from a role
             </Link>
           </Button>
         </div>
@@ -182,9 +182,9 @@ export default function CoverLetterLibraryPage() {
             </p>
           </div>
           <Button asChild className="mt-2">
-            <Link href="/cover-letter">
+            <Link href="/application-tracker">
               <Plus />
-              New Cover Letter
+              Generate from a role
             </Link>
           </Button>
         </div>

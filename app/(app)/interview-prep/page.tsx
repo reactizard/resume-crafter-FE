@@ -1,141 +1,126 @@
 "use client"
 
-import { ChevronDown, Loader2, MessagesSquare, Sparkles } from "lucide-react"
-import { useMemo, useState } from "react"
+import { ChevronRight, MapPin, MessagesSquare, NotebookTabs, Plus } from "lucide-react"
+import Link from "next/link"
+import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
-import { ResumeVersionPicker } from "@/components/resume-version-picker"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
-import { interviewService, type InterviewQuestion } from "@/services/interview.service"
-import type { ResumeVersion } from "@/services/resume.service"
+import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+  jobApplicationService,
+  type JobApplication,
+  type LocationType,
+} from "@/services/job-application.service"
+
+const LOCATION_TYPE_LABELS: Record<string, string> = {
+  ONSITE: "On-site",
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+}
+
+function locationLabel(location: string, locationType: LocationType | null) {
+  return [location, LOCATION_TYPE_LABELS[locationType ?? ""]].filter(Boolean).join(" · ")
+}
 
 export default function InterviewPrepPage() {
-  const [version, setVersion] = useState<ResumeVersion | null>(null)
-  const [jobDescription, setJobDescription] = useState("")
-  const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null)
-  const [isGenerating, setIsGenerating] = useState(false)
-  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [apps, setApps] = useState<JobApplication[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(false)
 
-  const grouped = useMemo(() => {
-    if (!questions) return []
-    const map = new Map<string, InterviewQuestion[]>()
-    for (const q of questions) {
-      const list = map.get(q.category) ?? []
-      list.push(q)
-      map.set(q.category, list)
-    }
-    return Array.from(map, ([category, items]) => ({ category, items }))
-  }, [questions])
-
-  const handleGenerate = async () => {
-    if (!version || isGenerating) return
-    setIsGenerating(true)
-    setOpenKey(null)
+  const load = useCallback(async () => {
+    setIsLoading(true)
+    setError(false)
     try {
-      const data = await interviewService.generateInterviewQuestions({
-        resumeData: version.resumeData,
-        jobDescription: jobDescription.trim() || undefined,
-      })
-      setQuestions(data)
-      if (data.length === 0) toast.message("No questions were generated. Try again.")
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to generate questions.")
+      setApps(await jobApplicationService.listJobApplications())
+    } catch {
+      setError(true)
+      toast.error("Failed to load applications.")
     } finally {
-      setIsGenerating(false)
+      setIsLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   return (
     <div className="flex flex-col gap-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Interview Prep</h1>
         <p className="text-muted-foreground text-sm">
-          Generate likely interview questions and talking points from your resume.
+          Pick a role to generate and review likely interview questions.
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Inputs</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <ResumeVersionPicker onSelect={setVersion} />
-          <div className="space-y-2">
-            <Label htmlFor="jd">Job description (optional)</Label>
-            <Textarea
-              id="jd"
-              value={jobDescription}
-              onChange={(e) => setJobDescription(e.target.value)}
-              rows={5}
-              placeholder="Paste a job description to tailor the questions…"
-            />
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-28 rounded-xl" />
+          ))}
+        </div>
+      ) : error ? (
+        <div className="bg-card flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
+          <p className="font-medium">Couldn&apos;t load applications</p>
+          <Button variant="outline" onClick={load}>
+            Retry
+          </Button>
+        </div>
+      ) : apps.length === 0 ? (
+        <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
+          <div className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
+            <MessagesSquare className="size-6" />
           </div>
-          <div className="flex justify-end">
-            <Button onClick={handleGenerate} disabled={!version || isGenerating}>
-              {isGenerating ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {isGenerating
-                ? "Generating…"
-                : questions
-                  ? "Regenerate questions"
-                  : "Generate questions"}
-            </Button>
+          <div className="space-y-1">
+            <p className="font-medium">No applications yet</p>
+            <p className="text-muted-foreground text-sm">
+              Interview prep is generated per role. Add a job application to get started.
+            </p>
           </div>
-        </CardContent>
-      </Card>
-
-      {questions && questions.length === 0 && (
-        <div className="bg-card flex flex-col items-center gap-2 rounded-xl border border-dashed py-12 text-center">
-          <MessagesSquare className="text-muted-foreground size-6" />
-          <p className="text-muted-foreground text-sm">No questions yet — try generating again.</p>
+          <Button asChild className="mt-2">
+            <Link href="/application-tracker">
+              <Plus />
+              Add a job application
+            </Link>
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {apps.map((app) => {
+            const location = locationLabel(app.location, app.locationType)
+            return (
+              <Link key={app.id} href={`/applications/${app.id}`}>
+                <Card className="hover:border-primary/30 h-full transition-colors hover:shadow-md">
+                  <CardContent className="flex h-full items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate font-medium">{app.jobTitle}</p>
+                      <p className="text-muted-foreground truncate text-sm">{app.companyName}</p>
+                      {location && (
+                        <p className="text-muted-foreground/80 flex items-center gap-1 truncate text-xs">
+                          <MapPin className="size-3 shrink-0" />
+                          {location}
+                        </p>
+                      )}
+                    </div>
+                    <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                  </CardContent>
+                </Card>
+              </Link>
+            )
+          })}
         </div>
       )}
 
-      {grouped.map(({ category, items }) => (
-        <div key={category} className="space-y-2">
-          <h2 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-            {category}
-          </h2>
-          <div className="space-y-2">
-            {items.map((q, i) => {
-              const key = `${category}-${i}`
-              const isOpen = openKey === key
-              return (
-                <Card key={key} className="overflow-hidden py-0">
-                  <button
-                    type="button"
-                    onClick={() => setOpenKey(isOpen ? null : key)}
-                    className="hover:bg-muted/50 flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-                  >
-                    <span className="text-sm font-medium">{q.question}</span>
-                    <ChevronDown
-                      className={cn(
-                        "text-muted-foreground size-4 shrink-0 transition-transform",
-                        isOpen && "rotate-180"
-                      )}
-                    />
-                  </button>
-                  {isOpen && q.talkingPoints.length > 0 && (
-                    <div className="border-t px-4 py-3">
-                      <ul className="space-y-1.5">
-                        {q.talkingPoints.map((point, pi) => (
-                          <li key={pi} className="text-muted-foreground flex gap-2 text-sm">
-                            <span className="bg-primary mt-1.5 size-1.5 shrink-0 rounded-full" />
-                            <span>{point}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </Card>
-              )
-            })}
-          </div>
-        </div>
-      ))}
+      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+        <NotebookTabs className="size-3.5" />
+        Manage all roles in the{" "}
+        <Link href="/application-tracker" className="hover:text-foreground underline">
+          Application Tracker
+        </Link>
+        .
+      </p>
     </div>
   )
 }

@@ -1,13 +1,33 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { FileText, NotebookTabs, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react"
+import {
+  FileText,
+  MessagesSquare,
+  MoreHorizontal,
+  NotebookTabs,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+} from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
+import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -42,6 +62,7 @@ function relativeTime(value: string) {
 }
 
 export default function ApplicationTrackerPage() {
+  const router = useRouter()
   const [applications, setApplications] = useState<JobApplication[]>([])
   const [groups, setGroups] = useState<VersionGroup[]>([])
   const [versionMap, setVersionMap] = useState<Map<string, VersionMeta>>(new Map())
@@ -52,6 +73,8 @@ export default function ApplicationTrackerPage() {
   const [editing, setEditing] = useState<JobApplication | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<JobApplication | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [interviewTarget, setInterviewTarget] = useState<JobApplication | null>(null)
+  const [coverLetterTarget, setCoverLetterTarget] = useState<JobApplication | null>(null)
 
   const load = useCallback(async () => {
     setIsLoading(true)
@@ -194,7 +217,14 @@ export default function ApplicationTrackerPage() {
                 const meta = app.resumeVersionId ? versionMap.get(app.resumeVersionId) : undefined
                 return (
                   <TableRow key={app.id}>
-                    <TableCell className="font-medium">{app.companyName}</TableCell>
+                    <TableCell className="font-medium">
+                      <Link
+                        href={`/applications/${app.id}`}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {app.companyName}
+                      </Link>
+                    </TableCell>
                     <TableCell>{app.jobTitle}</TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap">
                       {locationLabel(app) || "—"}
@@ -219,36 +249,41 @@ export default function ApplicationTrackerPage() {
                       <span className="line-clamp-1">{app.notes || "—"}</span>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Generate cover letter"
-                          title="Generate cover letter"
-                          className="text-muted-foreground hover:text-primary"
-                          asChild
-                        >
-                          <Link href={`/cover-letter?applicationId=${app.id}`}>
-                            <Sparkles className="size-4" />
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Edit application"
-                          onClick={() => openEdit(app)}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Delete application"
-                          className="text-muted-foreground hover:text-destructive"
-                          onClick={() => setDeleteTarget(app)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                      <div className="flex justify-end">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Application actions"
+                              className="text-muted-foreground"
+                            >
+                              <MoreHorizontal className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={() => setCoverLetterTarget(app)}>
+                              <Sparkles className="size-4" />
+                              Generate cover letter
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setInterviewTarget(app)}>
+                              <MessagesSquare className="size-4" />
+                              Generate interview questions
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => openEdit(app)}>
+                              <Pencil className="size-4" />
+                              Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              variant="destructive"
+                              onSelect={() => setDeleteTarget(app)}
+                            >
+                              <Trash2 className="size-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -265,6 +300,22 @@ export default function ApplicationTrackerPage() {
         initial={editing}
         versionGroups={groups}
         onSaved={load}
+      />
+
+      <GenerateInterviewSetSheet
+        open={interviewTarget != null}
+        onOpenChange={(open) => !open && setInterviewTarget(null)}
+        jobApplicationId={interviewTarget?.id ?? ""}
+        onCreated={(set) => {
+          setInterviewTarget(null)
+          router.push(`/interview-sets/${set.id}`)
+        }}
+      />
+
+      <GenerateCoverLetterSheet
+        open={coverLetterTarget != null}
+        onOpenChange={(open) => !open && setCoverLetterTarget(null)}
+        jobApplicationId={coverLetterTarget?.id ?? ""}
       />
 
       <ConfirmDialog

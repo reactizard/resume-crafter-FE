@@ -34,11 +34,14 @@ export interface CoverLetterScore {
   feedback?: unknown
 }
 
-// A cover letter is always generated in the context of a job application,
-// which already holds the JD, company, job title, and resume version.
+// A cover letter is always created in the context of a job application, which
+// already holds the JD, company, job title, and resume version. When `content`
+// is provided the letter is saved verbatim (user-written); otherwise the
+// backend generates it with AI.
 export interface GenerateCoverLetterPayload {
   tone?: CoverLetterTone
   customInstructions?: string
+  content?: string
 }
 
 export interface UpdateCoverLetterPayload {

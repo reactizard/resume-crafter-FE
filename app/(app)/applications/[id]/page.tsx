@@ -1,0 +1,311 @@
+"use client"
+
+import { formatDistanceToNow, parseISO } from "date-fns"
+import { ArrowLeft, FileText, MapPin, MessagesSquare, Plus, Sparkles, Trash2 } from "lucide-react"
+import Link from "next/link"
+import { useParams, useRouter } from "next/navigation"
+import { useCallback, useEffect, useState } from "react"
+import { toast } from "sonner"
+
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Skeleton } from "@/components/ui/skeleton"
+import { coverLetterService, type CoverLetter } from "@/services/cover-letter.service"
+import {
+  jobApplicationService,
+  type JobApplication,
+  type LocationType,
+} from "@/services/job-application.service"
+import {
+  categoryLabel,
+  DIFFICULTY_META,
+  interviewService,
+  type InterviewSet,
+} from "@/services/interview.service"
+import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
+import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
+
+const LOCATION_TYPE_LABELS: Record<string, string> = {
+  ONSITE: "On-site",
+  REMOTE: "Remote",
+  HYBRID: "Hybrid",
+}
+
+const TONE_LABELS: Record<string, string> = {
+  PROFESSIONAL: "Professional",
+  CONVERSATIONAL: "Conversational",
+  ENTHUSIASTIC: "Enthusiastic",
+  CONCISE: "Concise",
+}
+
+function relativeTime(value: string) {
+  try {
+    return formatDistanceToNow(parseISO(value), { addSuffix: true })
+  } catch {
+    return ""
+  }
+}
+
+function locationLabel(location: string, locationType: LocationType | null) {
+  return [location, LOCATION_TYPE_LABELS[locationType ?? ""]].filter(Boolean).join(" · ")
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="bg-muted text-muted-foreground inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
+      {children}
+    </span>
+  )
+}
+
+function SectionHeader({
+  icon: Icon,
+  title,
+  action,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  title: string
+  action?: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <Icon className="text-muted-foreground size-5" />
+        {title}
+      </h2>
+      {action}
+    </div>
+  )
+}
+
+export default function ApplicationDetailPage() {
+  const params = useParams<{ id: string }>()
+  const router = useRouter()
+  const appId = params.id
+
+  const [app, setApp] = useState<JobApplication | null>(null)
+  const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([])
+  const [interviewSets, setInterviewSets] = useState<InterviewSet[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [notFound, setNotFound] = useState(false)
+
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [coverSheetOpen, setCoverSheetOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  const load = useCallback(async () => {
+    if (!appId) return
+    setIsLoading(true)
+    setNotFound(false)
+    try {
+      const application = await jobApplicationService.getJobApplication(appId)
+      setApp(application)
+      // These two are independent and non-critical — don't fail the page if
+      // one errors.
+      const [letters, sets] = await Promise.all([
+        coverLetterService.listCoverLettersForApplication(appId).catch(() => []),
+        interviewService.listForApplication(appId).catch(() => []),
+      ])
+      setCoverLetters(letters)
+      setInterviewSets(sets)
+    } catch {
+      setNotFound(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [appId])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const handleDeleteSet = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
+    try {
+      await interviewService.deleteInterviewSet(deleteTarget.id)
+      toast.success("Interview set deleted")
+      setInterviewSets((prev) => prev.filter((s) => s.id !== deleteTarget.id))
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete.")
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-32 rounded-xl" />
+        <Skeleton className="h-32 rounded-xl" />
+      </div>
+    )
+  }
+
+  if (notFound || !app) {
+    return (
+      <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
+        <p className="font-medium">Application not found</p>
+        <Button asChild variant="outline" className="mt-2">
+          <Link href="/application-tracker">Back to applications</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  const location = locationLabel(app.location, app.locationType)
+
+  return (
+    <div className="flex flex-col gap-8">
+      {/* Header */}
+      <div className="space-y-2">
+        <Button variant="ghost" size="sm" className="-ml-2 h-8" asChild>
+          <Link href="/application-tracker">
+            <ArrowLeft />
+            Applications
+          </Link>
+        </Button>
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
+          <p className="text-muted-foreground">{app.companyName}</p>
+        </div>
+        {location && (
+          <p className="text-muted-foreground flex items-center gap-1 text-sm">
+            <MapPin className="size-4 shrink-0" />
+            {location}
+          </p>
+        )}
+      </div>
+
+      {/* Cover Letters */}
+      <section className="space-y-3">
+        <SectionHeader
+          icon={FileText}
+          title="Cover Letters"
+          action={
+            <Button size="sm" variant="outline" onClick={() => setCoverSheetOpen(true)}>
+              <Sparkles />
+              Generate
+            </Button>
+          }
+        />
+        {coverLetters.length === 0 ? (
+          <Card>
+            <CardContent className="text-muted-foreground py-8 text-center text-sm">
+              No cover letters for this role yet.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {coverLetters.map((letter) => (
+              <Link
+                key={letter.id}
+                href={`/cover-letter/${letter.id}`}
+                className="hover:border-primary/40 flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Chip>{TONE_LABELS[letter.tone] ?? letter.tone}</Chip>
+                  <span className="text-muted-foreground text-xs">
+                    {relativeTime(letter.updatedAt)}
+                  </span>
+                </div>
+                <FileText className="text-muted-foreground size-4 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Interview Prep */}
+      <section className="space-y-3">
+        <SectionHeader
+          icon={MessagesSquare}
+          title="Interview Prep"
+          action={
+            <Button size="sm" onClick={() => setSheetOpen(true)}>
+              <Plus />
+              Generate interview set
+            </Button>
+          }
+        />
+        {interviewSets.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-muted-foreground text-sm">No interview questions generated yet.</p>
+              <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
+                <Sparkles />
+                Generate interview set
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {interviewSets.map((set) => (
+              <div
+                key={set.id}
+                className="hover:border-primary/40 flex items-center gap-2 rounded-lg border p-3 transition-colors"
+              >
+                <Link href={`/interview-sets/${set.id}`} className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Chip>{DIFFICULTY_META[set.difficulty].label}</Chip>
+                    {set.focusCategories.slice(0, 3).map((c) => (
+                      <Chip key={c}>{categoryLabel(c)}</Chip>
+                    ))}
+                    {set.focusCategories.length > 3 && (
+                      <Chip>+{set.focusCategories.length - 3} more</Chip>
+                    )}
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    {set.questions.length} questions · {relativeTime(set.createdAt)}
+                  </p>
+                </Link>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Delete interview set"
+                  className="text-muted-foreground hover:text-destructive shrink-0"
+                  onClick={() => setDeleteTarget(set)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <GenerateCoverLetterSheet
+        open={coverSheetOpen}
+        onOpenChange={setCoverSheetOpen}
+        jobApplicationId={app.id}
+        onChanged={load}
+      />
+
+      <GenerateInterviewSetSheet
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        jobApplicationId={app.id}
+        onCreated={(set) => {
+          setInterviewSets((prev) => [set, ...prev])
+          setSheetOpen(false)
+          router.push(`/interview-sets/${set.id}`)
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget != null}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete interview set?"
+        description="This permanently deletes this set of questions. This can't be undone."
+        confirmLabel={isDeleting ? "Deleting..." : "Delete"}
+        onConfirm={handleDeleteSet}
+        isConfirming={isDeleting}
+        destructive
+      />
+    </div>
+  )
+}

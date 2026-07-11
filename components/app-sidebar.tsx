@@ -3,15 +3,12 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Eye,
-  FileStack,
   FileTerminal,
   FileText,
   GitCompareArrows,
   Home,
   MessagesSquare,
   NotebookTabs,
-  Sparkles,
   User2,
 } from "lucide-react"
 import Link from "next/link"
@@ -54,7 +51,7 @@ const items = [
     icon: FileTerminal,
     children: [
       { title: "Resume Versions", url: "/resume/versions", icon: GitCompareArrows },
-      { title: "Resume Review", url: "/resume/review", icon: Eye },
+      // { title: "Resume Review", url: "/resume/review", icon: Eye },
     ],
   },
   {
@@ -66,10 +63,6 @@ const items = [
     title: "Cover Letter",
     url: "/cover-letter",
     icon: FileText,
-    children: [
-      { title: "Generate", url: "/cover-letter", icon: Sparkles, exact: true },
-      { title: "Saved", url: "/cover-letter/library", icon: FileStack },
-    ],
   },
   {
     title: "Interview Prep",
@@ -137,8 +130,7 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       onClick={() => setOpenKey((k) => (k === item.title ? null : item.title))}
                       isActive={
-                        openKey !== item.title &&
-                        item.children.some((c) => isActive(c.url, c.exact))
+                        openKey !== item.title && item.children.some((c) => isActive(c.url))
                       }
                       className="cursor-pointer"
                     >
@@ -154,10 +146,7 @@ export function AppSidebar() {
                       <SidebarMenuSub>
                         {item.children.map((child) => (
                           <SidebarMenuSubItem key={child.title}>
-                            <SidebarMenuSubButton
-                              asChild
-                              isActive={isActive(child.url, child.exact)}
-                            >
+                            <SidebarMenuSubButton asChild isActive={isActive(child.url)}>
                               <Link href={child.url}>
                                 {"icon" in child && child.icon ? (
                                   <child.icon className="size-4 shrink-0" />

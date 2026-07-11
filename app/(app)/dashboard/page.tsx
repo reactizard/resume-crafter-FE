@@ -200,11 +200,11 @@ function DashboardEmptyState() {
           <div>
             <p className="font-medium">Write a cover letter</p>
             <p className="text-muted-foreground text-sm">
-              Generate a tailored cover letter for a role in seconds.
+              Generate a tailored cover letter from one of your applications.
             </p>
           </div>
           <Button asChild variant="outline" className="mt-1">
-            <Link href="/cover-letter">Write cover letter</Link>
+            <Link href="/application-tracker">Write cover letter</Link>
           </Button>
         </div>
       </div>
