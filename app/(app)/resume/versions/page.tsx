@@ -1,20 +1,34 @@
 "use client"
 
-import { ArrowRight, Clock, FileText, GitCompareArrows, Layers, Plus, RefreshCw } from "lucide-react"
+import {
+  ArrowRight,
+  Clock,
+  FileText,
+  GitCompareArrows,
+  Layers,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate } from "@/lib/date"
 import { resumeService, type Resume } from "@/services/resume.service"
+import { CreateResumeDialog } from "./_components/create-resume-dialog"
 
 export default function Page() {
   const [resumes, setResumes] = useState<Resume[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
 
   const loadResumes = useCallback(async () => {
     setIsLoading(true)
@@ -35,6 +49,23 @@ export default function Page() {
     loadResumes()
   }, [loadResumes])
 
+  const handleDelete = async () => {
+    if (!deleteTarget) return
+    setIsDeleting(true)
+    try {
+      await resumeService.deleteResume(deleteTarget.id)
+      toast.success(`“${deleteTarget.title}” deleted`)
+      setResumes((prev) => prev.filter((r) => r.id !== deleteTarget.id))
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete resume.")
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  const deleteVersionCount = deleteTarget?._count?.versions
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -54,11 +85,9 @@ export default function Page() {
           >
             <RefreshCw className={isLoading ? "animate-spin" : undefined} />
           </Button>
-          <Button asChild>
-            <Link href="/resume/versions/create">
-              <Plus />
-              New Resume
-            </Link>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus />
+            New Resume
           </Button>
         </div>
       </div>
@@ -68,19 +97,55 @@ export default function Page() {
       ) : error ? (
         <ErrorState onRetry={loadResumes} />
       ) : resumes.length === 0 ? (
-        <EmptyState />
+        <EmptyState onCreate={() => setCreateOpen(true)} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {resumes.map((resume) => (
-            <ResumeCard key={resume.id} resume={resume} />
+            <ResumeCard key={resume.id} resume={resume} onRequestDelete={setDeleteTarget} />
           ))}
         </div>
       )}
+
+      <CreateResumeDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <ConfirmDialog
+        open={deleteTarget != null}
+        onOpenChange={(open) => !open && !isDeleting && setDeleteTarget(null)}
+        title={deleteTarget ? `Delete “${deleteTarget.title}”?` : "Delete resume?"}
+        description={
+          deleteTarget ? (
+            <>
+              <p>Deleting this resume will:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                <li>
+                  Permanently delete this resume and{" "}
+                  {deleteVersionCount != null
+                    ? `its ${deleteVersionCount} version${deleteVersionCount === 1 ? "" : "s"}`
+                    : "all of its versions"}
+                </li>
+                <li>Keep all related job applications</li>
+                <li>Remove the link between those job applications and this resume</li>
+              </ul>
+              <p className="mt-3">This action cannot be undone.</p>
+            </>
+          ) : undefined
+        }
+        confirmLabel={isDeleting ? "Deleting..." : "Delete resume"}
+        onConfirm={handleDelete}
+        isConfirming={isDeleting}
+        destructive
+      />
     </div>
   )
 }
 
-function ResumeCard({ resume }: { resume: Resume }) {
+function ResumeCard({
+  resume,
+  onRequestDelete,
+}: {
+  resume: Resume
+  onRequestDelete: (resume: Resume) => void
+}) {
   return (
     <Link
       href={`/resume/versions/${resume.id}`}
@@ -116,9 +181,25 @@ function ResumeCard({ resume }: { resume: Resume }) {
           <GitCompareArrows className="size-3.5" />
           Created {formatDate(resume.createdAt)}
         </span>
-        <span className="text-primary inline-flex items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100">
-          View timeline
-          <ArrowRight className="size-3.5" />
+        <span className="flex items-center gap-3">
+          <span className="text-primary inline-flex items-center gap-1 font-medium opacity-0 transition-opacity group-hover:opacity-100">
+            View timeline
+            <ArrowRight className="size-3.5" />
+          </span>
+          <button
+            type="button"
+            aria-label={`Delete ${resume.title}`}
+            title="Delete resume"
+            onClick={(event) => {
+              // The card is a link — don't navigate when opening the confirm.
+              event.preventDefault()
+              event.stopPropagation()
+              onRequestDelete(resume)
+            }}
+            className="hover:text-destructive text-muted-foreground/70 -m-1 rounded-md p-1 transition-colors"
+          >
+            <Trash2 className="size-4" />
+          </button>
         </span>
       </div>
     </Link>
@@ -150,7 +231,7 @@ function ResumeGridSkeleton() {
   )
 }
 
-function EmptyState() {
+function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
     <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
       <div className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
@@ -162,11 +243,9 @@ function EmptyState() {
           Create your first resume to start tracking versions.
         </p>
       </div>
-      <Button asChild className="mt-2">
-        <Link href="/resume/versions/create">
-          <Plus />
-          New Resume
-        </Link>
+      <Button className="mt-2" onClick={onCreate}>
+        <Plus />
+        New Resume
       </Button>
     </div>
   )

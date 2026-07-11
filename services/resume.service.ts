@@ -59,6 +59,12 @@ export const resumeService = {
     return response.data.resume
   },
 
+  // Deletes a resume and, via DB cascade, all of its versions. Job
+  // applications that used those versions are kept but lose their resume link.
+  deleteResume: async (resumeId: string): Promise<void> => {
+    await api(`resumes/${resumeId}`, { method: "DELETE" })
+  },
+
   listResumeVersions: async (resumeId: string): Promise<ResumeVersion[]> => {
     const response = await api<ListEnvelope<ResumeVersion>>(`resumes/${resumeId}/versions`, {
       method: "GET",
