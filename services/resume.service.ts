@@ -59,6 +59,15 @@ export const resumeService = {
     return response.data.resume
   },
 
+  // Renames a resume. Only the title is editable — content lives in versions.
+  updateResume: async (resumeId: string, payload: { title: string }): Promise<Resume> => {
+    const response = await api<{ status: string; data: Resume }>(`resumes/${resumeId}`, {
+      method: "PATCH",
+      body: payload,
+    })
+    return response.data
+  },
+
   // Deletes a resume and, via DB cascade, all of its versions. Job
   // applications that used those versions are kept but lose their resume link.
   deleteResume: async (resumeId: string): Promise<void> => {

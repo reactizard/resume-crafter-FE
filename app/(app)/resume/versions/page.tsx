@@ -6,6 +6,8 @@ import {
   FileText,
   GitCompareArrows,
   Layers,
+  MoreHorizontal,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2,
@@ -16,11 +18,18 @@ import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatDate } from "@/lib/date"
 import { resumeService, type Resume } from "@/services/resume.service"
-import { CreateResumeDialog } from "./_components/create-resume-dialog"
+import { ResumeFormDialog } from "./_components/resume-form-dialog"
 
 export default function Page() {
   const [resumes, setResumes] = useState<Resume[]>([])
@@ -29,6 +38,7 @@ export default function Page() {
   const [deleteTarget, setDeleteTarget] = useState<Resume | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  const [renameTarget, setRenameTarget] = useState<Resume | null>(null)
 
   const loadResumes = useCallback(async () => {
     setIsLoading(true)
@@ -101,12 +111,26 @@ export default function Page() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {resumes.map((resume) => (
-            <ResumeCard key={resume.id} resume={resume} onRequestDelete={setDeleteTarget} />
+            <ResumeCard
+              key={resume.id}
+              resume={resume}
+              onRequestRename={setRenameTarget}
+              onRequestDelete={setDeleteTarget}
+            />
           ))}
         </div>
       )}
 
-      <CreateResumeDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <ResumeFormDialog open={createOpen} onOpenChange={setCreateOpen} />
+
+      <ResumeFormDialog
+        open={renameTarget != null}
+        onOpenChange={(open) => !open && setRenameTarget(null)}
+        resume={renameTarget}
+        onRenamed={(updated) =>
+          setResumes((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)))
+        }
+      />
 
       <ConfirmDialog
         open={deleteTarget != null}
@@ -141,19 +165,27 @@ export default function Page() {
 
 function ResumeCard({
   resume,
+  onRequestRename,
   onRequestDelete,
 }: {
   resume: Resume
+  onRequestRename: (resume: Resume) => void
   onRequestDelete: (resume: Resume) => void
 }) {
   return (
-    <Link
-      href={`/resume/versions/${resume.id}`}
-      className="group bg-card hover:border-primary/40 focus-visible:ring-ring relative flex flex-col overflow-hidden rounded-xl border shadow-sm transition-all hover:shadow-md focus-visible:ring-2 focus-visible:outline-none"
-    >
+    <div className="group bg-card hover:border-primary/40 focus-within:ring-ring relative flex flex-col overflow-hidden rounded-xl border shadow-sm transition-all hover:shadow-md focus-within:ring-2">
+      {/* Full-card navigation target. It sits beneath the content, which is
+          pointer-events-none so clicks fall through to this link — except the
+          kebab, which opts back into pointer events. This avoids nesting
+          interactive controls inside an anchor (invalid + breaks the menu). */}
+      <Link
+        href={`/resume/versions/${resume.id}`}
+        aria-label={`Open ${resume.title}`}
+        className="absolute inset-0 z-0 rounded-xl focus:outline-none"
+      />
       <div className="from-primary/5 pointer-events-none absolute inset-x-0 top-0 h-24 bg-linear-to-b to-transparent" />
 
-      <div className="relative flex items-start gap-3 p-5">
+      <div className="pointer-events-none relative z-10 flex items-start gap-3 p-5">
         <div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-lg">
           <FileText className="size-5" />
         </div>
@@ -174,9 +206,9 @@ function ResumeCard({
         )}
       </div>
 
-      <Separator />
+      <Separator className="relative z-10" />
 
-      <div className="text-muted-foreground flex items-center justify-between gap-2 px-5 py-3 text-xs">
+      <div className="text-muted-foreground pointer-events-none relative z-10 flex items-center justify-between gap-2 px-5 py-3 text-xs">
         <span className="flex items-center gap-1.5">
           <GitCompareArrows className="size-3.5" />
           Created {formatDate(resume.createdAt)}
@@ -186,23 +218,32 @@ function ResumeCard({
             View timeline
             <ArrowRight className="size-3.5" />
           </span>
-          <button
-            type="button"
-            aria-label={`Delete ${resume.title}`}
-            title="Delete resume"
-            onClick={(event) => {
-              // The card is a link — don't navigate when opening the confirm.
-              event.preventDefault()
-              event.stopPropagation()
-              onRequestDelete(resume)
-            }}
-            className="hover:text-destructive text-muted-foreground/70 -m-1 rounded-md p-1 transition-colors"
-          >
-            <Trash2 className="size-4" />
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Actions for ${resume.title}`}
+                title="Resume actions"
+                className="pointer-events-auto hover:text-foreground text-muted-foreground/70 -m-1 rounded-md p-1 transition-colors"
+              >
+                <MoreHorizontal className="size-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => onRequestRename(resume)}>
+                <Pencil className="size-4" />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => onRequestDelete(resume)}>
+                <Trash2 className="size-4" />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </span>
       </div>
-    </Link>
+    </div>
   )
 }
 
