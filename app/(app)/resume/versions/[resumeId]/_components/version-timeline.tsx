@@ -17,6 +17,7 @@ import { BorderBeam } from "@/components/ui/border-beam"
 import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import type { ResumeVersion } from "@/services/resume.service"
+import { CloneVersionButton } from "./clone-version-button"
 import { DeleteVersionButton } from "./delete-version-button"
 import {
   deriveChangeSummary,
@@ -44,10 +45,12 @@ export function VersionTimeline({
   versions,
   resumeId,
   onDeleted,
+  onCloned,
 }: {
   versions: ResumeVersion[]
   resumeId: string
   onDeleted: () => void
+  onCloned: () => void
 }) {
   return (
     <div className="relative">
@@ -86,13 +89,20 @@ export function VersionTimeline({
 
               {/* Card */}
               <div className="group relative flex-1">
-                <DeleteVersionButton
-                  resumeId={resumeId}
-                  versionId={version.id}
-                  versionNumber={version.versionNumber}
-                  onDeleted={onDeleted}
-                  className="absolute right-2.5 bottom-2.5 z-20 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                />
+                <div className="absolute right-2.5 bottom-2.5 z-20 flex items-center gap-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <CloneVersionButton
+                    resumeId={resumeId}
+                    versionId={version.id}
+                    versionNumber={version.versionNumber}
+                    onCloned={onCloned}
+                  />
+                  <DeleteVersionButton
+                    resumeId={resumeId}
+                    versionId={version.id}
+                    versionNumber={version.versionNumber}
+                    onDeleted={onDeleted}
+                  />
+                </div>
                 <Link
                   href={`/resume/versions/create?resumeId=${resumeId}&fromVersion=${version.id}`}
                   className={cn(

@@ -117,6 +117,21 @@ export const resumeService = {
     await api(`resumes/${resumeId}/versions/${versionId}`, { method: "DELETE" })
   },
 
+  // Duplicates a version's data into a brand-new version in the same resume
+  // (next version number). An empty changeSummary lets the backend default it
+  // to "Cloned from vN".
+  cloneResumeVersion: async (
+    resumeId: string,
+    versionId: string,
+    changeSummary?: string
+  ): Promise<ResumeVersion> => {
+    const response = await api<VersionEnvelope>(
+      `resumes/${resumeId}/versions/${versionId}/clone`,
+      { method: "POST", body: { changeSummary: changeSummary?.trim() ?? "" } }
+    )
+    return response.data
+  },
+
   // Generate an AI change summary comparing the base version (`versionId`) against
   // the edited `resumeData`. Returns a concise one-line summary.
   generateChangeSummary: async (
