@@ -445,12 +445,15 @@ function CreateResumeVersionContent() {
     setPdfDownloading(true)
     try {
       // Vector PDF via @react-pdf/renderer — selectable text + real multipage.
-      // Minimal is the only PDF template for now; other picks fall back to it.
-      const [{ pdf }, { MinimalPdfDocument }] = await Promise.all([
+      // The PDF document is resolved from the selected template's registry entry
+      // (falls back to the first template) so the download matches the preview.
+      const entry =
+        RESUME_TEMPLATES.find((t) => t.id === templateId) ?? RESUME_TEMPLATES[0]
+      const [{ pdf }, PdfDocument] = await Promise.all([
         import("@react-pdf/renderer"),
-        import("./_components/templates/minimal-pdf"),
+        entry.loadPdf(),
       ])
-      const blob = await pdf(<MinimalPdfDocument data={structuredResume} />).toBlob()
+      const blob = await pdf(<PdfDocument data={structuredResume} />).toBlob()
       const url = URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = url

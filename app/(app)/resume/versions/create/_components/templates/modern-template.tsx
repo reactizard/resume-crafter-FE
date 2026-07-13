@@ -3,13 +3,20 @@
 import { cn } from "@/lib/utils"
 import {
   KNOWN_KEYS,
+  getLinks,
+  getLocation,
+  getPhone,
   getSummaryText,
   isEmpty,
   renderExtraValue,
+  toProjects,
   toSkillList,
   toTitle,
   type ResumeData,
 } from "./utils"
+
+const MAIN_HEADING =
+  "mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase"
 
 export function ModernTemplate({
   data,
@@ -19,22 +26,27 @@ export function ModernTemplate({
   className?: string
 }) {
   const r = data as ResumeData
+  const name = r.name?.trim() ?? ""
+  const email = r.email?.trim() ?? ""
+  const phone = getPhone(data)
+  const location = getLocation(data)
+  const links = getLinks(data)
   const summary = getSummaryText(data)
   const skills = toSkillList(r.skills)
   const experience = Array.isArray(r.experience) ? r.experience : []
+  const projects = toProjects(r.projects)
   const education = Array.isArray(r.education) ? r.education : []
   const extras = Object.entries(data).filter(
     ([key, value]) => !KNOWN_KEYS.has(key) && !isEmpty(value)
   )
 
-  const hasName = Boolean(r.name?.trim())
-  const hasEmail = Boolean(r.email?.trim())
+  const hasSidebarContact = Boolean(name || email || phone || location || links.length > 0)
   const isCompletelyEmpty =
-    !hasName &&
-    !hasEmail &&
+    !hasSidebarContact &&
     !summary &&
     skills.length === 0 &&
     experience.length === 0 &&
+    projects.length === 0 &&
     education.length === 0 &&
     extras.length === 0
 
@@ -59,12 +71,27 @@ export function ModernTemplate({
       )}
     >
       <aside className="w-1/3 space-y-6 bg-slate-800 p-6 text-slate-100">
-        {(hasName || hasEmail) && (
-          <div>
-            {hasName && (
-              <h2 className="text-xl font-bold tracking-tight text-white">{r.name}</h2>
+        {hasSidebarContact && (
+          <div className="space-y-1">
+            {name && <h2 className="text-xl font-bold tracking-tight text-white">{name}</h2>}
+            {location && <p className="text-xs text-slate-300">{location}</p>}
+            {email && <p className="text-xs break-all text-slate-300">{email}</p>}
+            {phone && <p className="text-xs text-slate-300">{phone}</p>}
+            {links.length > 0 && (
+              <div className="space-y-0.5 pt-1">
+                {links.map((link, index) => (
+                  <a
+                    key={`${link.url}-${index}`}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-xs break-all text-amber-300 hover:underline"
+                  >
+                    {link.label}
+                  </a>
+                ))}
+              </div>
             )}
-            {hasEmail && <p className="mt-1 text-xs break-all text-slate-300">{r.email}</p>}
           </div>
         )}
 
@@ -87,18 +114,14 @@ export function ModernTemplate({
       <main className="flex-1 space-y-5 p-6 text-slate-900">
         {summary && (
           <section>
-            <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">
-              Summary
-            </h3>
+            <h3 className={MAIN_HEADING}>Summary</h3>
             <p className="whitespace-pre-line text-slate-700">{summary}</p>
           </section>
         )}
 
         {experience.length > 0 && (
           <section>
-            <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">
-              Experience
-            </h3>
+            <h3 className={MAIN_HEADING}>Experience</h3>
             <div className="space-y-3">
               {experience.map((entry, index) => {
                 const headline = [entry.role, entry.company].filter(Boolean).join(" — ")
@@ -127,11 +150,57 @@ export function ModernTemplate({
           </section>
         )}
 
+        {projects.length > 0 && (
+          <section>
+            <h3 className={MAIN_HEADING}>Projects</h3>
+            <div className="space-y-3">
+              {projects.map((project, index) => {
+                const technologies = project.technologies ?? []
+                const highlights = project.highlights ?? []
+                const titleNode = project.name ? (
+                  project.link ? (
+                    <a
+                      href={project.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-slate-900 underline"
+                    >
+                      {project.name}
+                    </a>
+                  ) : (
+                    <span className="font-semibold text-slate-900">{project.name}</span>
+                  )
+                ) : null
+                return (
+                  <div key={index}>
+                    {(titleNode || project.dates) && (
+                      <div className="flex items-baseline justify-between gap-3">
+                        {titleNode ?? <span />}
+                        {project.dates && (
+                          <div className="shrink-0 text-xs text-slate-500">{project.dates}</div>
+                        )}
+                      </div>
+                    )}
+                    {technologies.length > 0 && (
+                      <p className="mt-0.5 text-xs text-slate-600">{technologies.join(", ")}</p>
+                    )}
+                    {highlights.length > 0 && (
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-slate-700">
+                        {highlights.map((highlight, hIndex) => (
+                          <li key={hIndex}>{highlight}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
         {education.length > 0 && (
           <section>
-            <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">
-              Education
-            </h3>
+            <h3 className={MAIN_HEADING}>Education</h3>
             <div className="space-y-2">
               {education.map((entry, index) => {
                 const headline = [entry.degree, entry.field].filter(Boolean).join(", ")
@@ -155,9 +224,7 @@ export function ModernTemplate({
 
         {extras.length > 0 && (
           <section>
-            <h3 className="mb-3 border-b-2 border-slate-800 pb-1 text-sm font-bold tracking-wider text-slate-800 uppercase">
-              Additional
-            </h3>
+            <h3 className={MAIN_HEADING}>Additional</h3>
             <dl className="space-y-1">
               {extras.map(([key, value]) => (
                 <div key={key} className="flex gap-2 text-xs">
