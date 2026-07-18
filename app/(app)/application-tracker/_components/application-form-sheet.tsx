@@ -1,7 +1,17 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { Briefcase, Building2, ExternalLink, FileText, Globe, Loader2, MapPin } from "lucide-react"
+import {
+  Briefcase,
+  Building2,
+  ExternalLink,
+  FileText,
+  Globe,
+  Link2,
+  Loader2,
+  ListChecks,
+  MapPin,
+} from "lucide-react"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
@@ -20,7 +30,9 @@ import {
 } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  APPLICATION_STATUSES,
   jobApplicationService,
+  type ApplicationStatus,
   type JobApplication,
   type LocationType,
 } from "@/services/job-application.service"
@@ -55,6 +67,8 @@ export function ApplicationFormSheet({
   const [companyName, setCompanyName] = useState("")
   const [location, setLocation] = useState("")
   const [locationType, setLocationType] = useState<LocationType | "">("")
+  const [status, setStatus] = useState<ApplicationStatus>("SAVED")
+  const [sourceUrl, setSourceUrl] = useState("")
   const [resumeVersionId, setResumeVersionId] = useState("")
   const [jobDescription, setJobDescription] = useState("")
   const [notes, setNotes] = useState("")
@@ -69,7 +83,11 @@ export function ApplicationFormSheet({
     setCompanyName(initial?.companyName ?? "")
     setLocation(initial?.location ?? "")
     setLocationType(initial?.locationType ?? "")
-    setResumeVersionId(initial?.resumeVersionId ?? versionGroups[0]?.versions[0]?.id ?? "")
+    setStatus(initial?.status ?? "SAVED")
+    setSourceUrl(initial?.sourceUrl ?? "")
+    // No resume is attached by default — a role can be wishlisted first and get
+    // a version later.
+    setResumeVersionId(initial?.resumeVersionId ?? "")
     setJobDescription(initial?.jobDescription ?? "")
     setNotes(initial?.notes ?? "")
   }, [open, initial, versionGroups])
@@ -89,10 +107,7 @@ export function ApplicationFormSheet({
   }, [versionGroups, resumeVersionId])
 
   const canSave =
-    jobTitle.trim().length > 0 &&
-    companyName.trim().length > 0 &&
-    resumeVersionId.length > 0 &&
-    !isSaving
+    jobTitle.trim().length > 0 && companyName.trim().length > 0 && !isSaving
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -100,25 +115,28 @@ export function ApplicationFormSheet({
     setIsSaving(true)
     try {
       const base = {
-        resumeVersionId,
         jobTitle: jobTitle.trim(),
         companyName: companyName.trim(),
         location: location.trim(),
+        status,
+        sourceUrl: sourceUrl.trim() || null,
         jobDescription: jobDescription.trim(),
         notes: notes.trim(),
       }
       if (initial) {
-        // Update allows clearing the work type back to null.
+        // Update allows clearing the work type / resume back to null.
         await jobApplicationService.updateJobApplication(initial.id, {
           ...base,
           locationType: locationType || null,
+          resumeVersionId: resumeVersionId || null,
         })
         toast.success("Application updated")
       } else {
-        // Create rejects an explicit null — omit the field when unset.
+        // Create only includes the optional relations when actually set.
         await jobApplicationService.createJobApplication({
           ...base,
           ...(locationType ? { locationType } : {}),
+          ...(resumeVersionId ? { resumeVersionId } : {}),
         })
         toast.success("Application added")
       }
@@ -142,7 +160,7 @@ export function ApplicationFormSheet({
               </div>
               <div>
                 <SheetTitle>{isEdit ? "Edit application" : "Add application"}</SheetTitle>
-                <SheetDescription>Track a role and the resume version you used.</SheetDescription>
+                <SheetDescription>Track a role through your application pipeline.</SheetDescription>
               </div>
             </div>
           </SheetHeader>
@@ -213,9 +231,47 @@ export function ApplicationFormSheet({
                 </div>
               </div>
 
-              {/* Resume version — full width */}
+              {/* Row 3: Status | Source URL */}
+              <div className="space-y-2">
+                <Label htmlFor="status">Status</Label>
+                <div className="relative">
+                  <ListChecks className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                  <select
+                    id="status"
+                    className={SELECT_CLASS}
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value as ApplicationStatus)}
+                  >
+                    {APPLICATION_STATUSES.map((s) => (
+                      <option key={s.value} value={s.value} title={s.description}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sourceUrl">Job posting link</Label>
+                <div className="relative">
+                  <Link2 className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                  <Input
+                    id="sourceUrl"
+                    type="url"
+                    className="pl-9"
+                    value={sourceUrl}
+                    onChange={(e) => setSourceUrl(e.target.value)}
+                    placeholder="https://linkedin.com/jobs/…"
+                    maxLength={2000}
+                  />
+                </div>
+              </div>
+
+              {/* Resume version — full width, optional */}
               <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="resumeVersion">Resume version used</Label>
+                <Label htmlFor="resumeVersion">
+                  Resume version{" "}
+                  <span className="text-muted-foreground font-normal">(optional)</span>
+                </Label>
                 {hasVersions ? (
                   <>
                     <div className="relative">
@@ -225,8 +281,8 @@ export function ApplicationFormSheet({
                         className={SELECT_CLASS}
                         value={resumeVersionId}
                         onChange={(e) => setResumeVersionId(e.target.value)}
-                        required
                       >
+                        <option value="">— None (attach later) —</option>
                         {versionGroups.map((group) => (
                           <optgroup key={group.resumeId} label={group.resumeTitle}>
                             {group.versions.map((v) => (
@@ -255,7 +311,7 @@ export function ApplicationFormSheet({
                 ) : (
                   <div className="bg-muted/40 rounded-md border border-dashed p-3 text-sm">
                     <p className="text-muted-foreground">
-                      You need a resume version to link an application.
+                      No resume versions yet — you can attach one later once you have one.
                     </p>
                     <Link
                       href="/resume/versions/create"

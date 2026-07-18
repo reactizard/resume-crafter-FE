@@ -1,7 +1,16 @@
 "use client"
 
 import { formatDistanceToNow, parseISO } from "date-fns"
-import { ArrowLeft, FileText, MapPin, MessagesSquare, Plus, Sparkles, Trash2 } from "lucide-react"
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  MapPin,
+  MessagesSquare,
+  Plus,
+  Sparkles,
+  Trash2,
+} from "lucide-react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
@@ -11,9 +20,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 import { coverLetterService, type CoverLetter } from "@/services/cover-letter.service"
 import {
   jobApplicationService,
+  STATUS_META,
   type JobApplication,
   type LocationType,
 } from "@/services/job-application.service"
@@ -169,8 +180,18 @@ export default function ApplicationDetailPage() {
             Applications
           </Link>
         </Button>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+                STATUS_META[app.status].badge
+              )}
+            >
+              {STATUS_META[app.status].label}
+            </span>
+          </div>
           <p className="text-muted-foreground">{app.companyName}</p>
         </div>
         {location && (
@@ -178,6 +199,17 @@ export default function ApplicationDetailPage() {
             <MapPin className="size-4 shrink-0" />
             {location}
           </p>
+        )}
+        {app.sourceUrl && (
+          <a
+            href={app.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
+          >
+            <ExternalLink className="size-4 shrink-0" />
+            View original posting
+          </a>
         )}
       </div>
 

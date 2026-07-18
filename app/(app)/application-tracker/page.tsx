@@ -37,8 +37,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { cn } from "@/lib/utils"
 import { resumeService } from "@/services/resume.service"
-import { jobApplicationService, type JobApplication } from "@/services/job-application.service"
+import {
+  jobApplicationService,
+  STATUS_META,
+  type JobApplication,
+} from "@/services/job-application.service"
 import { ApplicationFormSheet, type VersionGroup } from "./_components/application-form-sheet"
 
 type VersionMeta = { resumeId: string; resumeTitle: string; versionNumber: number }
@@ -205,6 +210,7 @@ export default function ApplicationTrackerPage() {
               <TableRow>
                 <TableHead>Company</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Status</TableHead>
                 <TableHead>Location</TableHead>
                 <TableHead>Resume</TableHead>
                 <TableHead>Applied</TableHead>
@@ -226,6 +232,16 @@ export default function ApplicationTrackerPage() {
                       </Link>
                     </TableCell>
                     <TableCell>{app.jobTitle}</TableCell>
+                    <TableCell>
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+                          STATUS_META[app.status].badge
+                        )}
+                      >
+                        {STATUS_META[app.status].label}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-muted-foreground whitespace-nowrap">
                       {locationLabel(app) || "—"}
                     </TableCell>
