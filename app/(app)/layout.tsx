@@ -30,10 +30,10 @@ export default function RootLayout({
     <>
       <SidebarProvider>
         <AppSidebar />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <AppNavbar />
-          <div className="bg-background min-h-screen px-4 py-8 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-4xl">{children}</div>
+          <div className="bg-background min-h-screen px-3 py-8 sm:px-4 lg:px-6">
+            <div className="mx-auto max-w-6xl">{children}</div>
           </div>
         </SidebarInset>
       </SidebarProvider>

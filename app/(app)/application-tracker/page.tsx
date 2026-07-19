@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import { resumeService } from "@/services/resume.service"
 import {
@@ -204,18 +205,17 @@ export default function ApplicationTrackerPage() {
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border">
-          <Table>
+        <div className="rounded-xl border">
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead>Company</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Resume</TableHead>
-                <TableHead>Applied</TableHead>
-                <TableHead>Notes</TableHead>
-                <TableHead className="w-[1%]" />
+                <TableHead className="w-[20%]">Company</TableHead>
+                <TableHead className="w-[22%]">Role</TableHead>
+                <TableHead className="w-[116px]">Status</TableHead>
+                <TableHead className="w-[15%]">Location</TableHead>
+                <TableHead className="w-[19%]">Resume</TableHead>
+                <TableHead className="w-[112px]">Applied</TableHead>
+                <TableHead className="w-[48px]" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -226,12 +226,15 @@ export default function ApplicationTrackerPage() {
                     <TableCell className="font-medium">
                       <Link
                         href={`/applications/${app.id}`}
-                        className="hover:text-primary hover:underline"
+                        title={app.companyName}
+                        className="hover:text-primary block truncate hover:underline"
                       >
                         {app.companyName}
                       </Link>
                     </TableCell>
-                    <TableCell>{app.jobTitle}</TableCell>
+                    <TableCell className="truncate" title={app.jobTitle}>
+                      {app.jobTitle}
+                    </TableCell>
                     <TableCell>
                       <span
                         className={cn(
@@ -242,27 +245,33 @@ export default function ApplicationTrackerPage() {
                         {STATUS_META[app.status].label}
                       </span>
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell
+                      className="text-muted-foreground truncate"
+                      title={locationLabel(app) || undefined}
+                    >
                       {locationLabel(app) || "—"}
                     </TableCell>
                     <TableCell>
                       {meta ? (
                         <Link
                           href={`/resume/versions/${meta.resumeId}`}
-                          className="text-primary inline-flex items-center gap-1 hover:underline"
+                          title={`v${meta.versionNumber} · ${meta.resumeTitle}`}
+                          className="text-primary flex min-w-0 items-center gap-1 hover:underline"
                         >
-                          <FileText className="size-3.5" />v{meta.versionNumber} ·{" "}
-                          {meta.resumeTitle}
+                          <FileText className="size-3.5 shrink-0" />
+                          <span className="truncate">
+                            v{meta.versionNumber} · {meta.resumeTitle}
+                          </span>
                         </Link>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                    <TableCell
+                      className="text-muted-foreground truncate"
+                      title={formatDate(app.createdAt)}
+                    >
                       {relativeTime(app.createdAt)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground max-w-[220px]">
-                      <span className="line-clamp-1">{app.notes || "—"}</span>
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end">
