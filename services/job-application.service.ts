@@ -103,6 +103,7 @@ export interface JobApplication {
   location: string
   locationType: LocationType | null
   status: ApplicationStatus
+  source: string
   sourceUrl: string | null
   jobDescription: string
   notes: string

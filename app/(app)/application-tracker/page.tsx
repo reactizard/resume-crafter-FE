@@ -59,6 +59,11 @@ function locationLabel(app: JobApplication) {
   return [app.location, LOCATION_TYPE_LABELS[app.locationType ?? ""]].filter(Boolean).join(" · ")
 }
 
+function sourceLabel(app: JobApplication) {
+  // Derived and stored by the backend from the posting URL.
+  return app.source
+}
+
 function relativeTime(value: string) {
   try {
     return formatDistanceToNow(parseISO(value), { addSuffix: true })
@@ -209,11 +214,12 @@ export default function ApplicationTrackerPage() {
           <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[20%]">Company</TableHead>
-                <TableHead className="w-[22%]">Role</TableHead>
+                <TableHead className="w-[18%]">Company</TableHead>
+                <TableHead className="w-[19%]">Role</TableHead>
                 <TableHead className="w-[116px]">Status</TableHead>
-                <TableHead className="w-[15%]">Location</TableHead>
-                <TableHead className="w-[19%]">Resume</TableHead>
+                <TableHead className="w-[13%]">Location</TableHead>
+                <TableHead className="w-[100px]">Source</TableHead>
+                <TableHead className="w-[17%]">Resume</TableHead>
                 <TableHead className="w-[112px]">Applied</TableHead>
                 <TableHead className="w-[48px]" />
               </TableRow>
@@ -250,6 +256,25 @@ export default function ApplicationTrackerPage() {
                       title={locationLabel(app) || undefined}
                     >
                       {locationLabel(app) || "—"}
+                    </TableCell>
+                    <TableCell className="truncate">
+                      {sourceLabel(app) ? (
+                        app.sourceUrl ? (
+                          <a
+                            href={app.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={`Open posting on ${sourceLabel(app)}`}
+                            className="text-muted-foreground hover:text-primary hover:underline"
+                          >
+                            {sourceLabel(app)}
+                          </a>
+                        ) : (
+                          <span className="text-muted-foreground">{sourceLabel(app)}</span>
+                        )
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       {meta ? (
