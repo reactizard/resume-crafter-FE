@@ -211,6 +211,18 @@ const BASICS_SECTION_ID = "__basics__"
 
 type EditSection = { id: string; label: string; kind: "basics" | "field" }
 
+// Fixed running order for the core sections: Skills → Experience → Projects →
+// Education. Anything not matched here (e.g. Summary, custom sections) is left
+// wherever the parser placed it. Returns -1 for "unmanaged".
+function managedSectionRank(id: string): number {
+  const key = id.toLowerCase()
+  if (/skill|tool/.test(key)) return 0
+  if (/experience|employment/.test(key)) return 1
+  if (/project/.test(key)) return 2
+  if (/education|academic/.test(key)) return 3
+  return -1
+}
+
 function buildEditSections(data: JsonObject): EditSection[] {
   const sections: EditSection[] = []
 
@@ -223,6 +235,22 @@ function buildEditSections(data: JsonObject): EditSection[] {
       sections.push({ id: key, label: toTitleCase(key), kind: "field" })
     }
   }
+
+  // Reorder only Skills/Experience/Projects/Education into the fixed sequence,
+  // reusing the exact slots they already occupy so every other section (Summary
+  // included) keeps its original position.
+  const slots: number[] = []
+  const managed: EditSection[] = []
+  sections.forEach((section, index) => {
+    if (managedSectionRank(section.id) >= 0) {
+      slots.push(index)
+      managed.push(section)
+    }
+  })
+  managed.sort((a, b) => managedSectionRank(a.id) - managedSectionRank(b.id))
+  slots.forEach((slot, i) => {
+    sections[slot] = managed[i]
+  })
 
   // Basics (contact) is always present so the user can add/fix name, email,
   // phone, location, and social links even when the parser omitted them.
