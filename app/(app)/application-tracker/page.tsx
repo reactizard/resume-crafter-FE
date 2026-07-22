@@ -2,6 +2,8 @@
 
 import { formatDistanceToNow, parseISO } from "date-fns"
 import {
+  ChevronLeft,
+  ChevronRight,
   FileStack,
   FileText,
   MessagesSquare,
@@ -49,6 +51,8 @@ import {
 } from "@/services/job-application.service"
 import { ApplicationFormSheet } from "./_components/application-form-sheet"
 
+const PAGE_SIZE = 10
+
 const LOCATION_TYPE_LABELS: Record<string, string> = {
   ONSITE: "On-site",
   REMOTE: "Remote",
@@ -77,6 +81,9 @@ export default function ApplicationTrackerPage() {
   const [applications, setApplications] = useState<JobApplication[]>([])
   const [groups, setGroups] = useState<VersionGroup[]>([])
   const [versionMap, setVersionMap] = useState<Map<string, VersionMeta>>(new Map())
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [total, setTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(false)
 
@@ -88,17 +95,35 @@ export default function ApplicationTrackerPage() {
   const [coverLetterTarget, setCoverLetterTarget] = useState<JobApplication | null>(null)
   const [resumeTarget, setResumeTarget] = useState<JobApplication | null>(null)
 
-  const load = useCallback(async () => {
+  // Resume version data (for labelling attached versions + the picker) is
+  // independent of which page of applications is shown — load it separately so
+  // paging doesn't refetch every resume.
+  const loadResumes = useCallback(async () => {
+    const resumeData = await loadResumeVersionData().catch(() => ({
+      groups: [] as VersionGroup[],
+      versionMap: new Map<string, VersionMeta>(),
+    }))
+    setGroups(resumeData.groups)
+    setVersionMap(resumeData.versionMap)
+  }, [])
+
+  const loadApplications = useCallback(async (targetPage: number) => {
     setIsLoading(true)
     setError(false)
     try {
-      const [apps, resumeData] = await Promise.all([
-        jobApplicationService.listJobApplications(),
-        loadResumeVersionData(),
-      ])
-      setApplications(apps)
-      setGroups(resumeData.groups)
-      setVersionMap(resumeData.versionMap)
+      const result = await jobApplicationService.listJobApplicationsPage({
+        page: targetPage,
+        limit: PAGE_SIZE,
+      })
+      // A deletion can leave us past the last page — clamp back into range and
+      // let the effect reload the correct page.
+      if (result.total > 0 && targetPage > result.totalPages) {
+        setPage(result.totalPages)
+        return
+      }
+      setApplications(result.data)
+      setTotal(result.total)
+      setTotalPages(result.totalPages)
     } catch {
       setError(true)
       toast.error("Failed to load applications.")
@@ -108,8 +133,29 @@ export default function ApplicationTrackerPage() {
   }, [])
 
   useEffect(() => {
-    load()
-  }, [load])
+    loadApplications(page)
+  }, [loadApplications, page])
+
+  useEffect(() => {
+    loadResumes()
+  }, [loadResumes])
+
+  // Reload the current page (and resume data) after a mutation or manual refresh.
+  const refresh = useCallback(() => {
+    loadResumes()
+    loadApplications(page)
+  }, [loadResumes, loadApplications, page])
+
+  // After saving the form: a brand-new application lands on page 1 (newest
+  // first), so jump there; edits just reload the current page in place.
+  const handleSaved = useCallback(() => {
+    loadResumes()
+    if (!editing && page !== 1) {
+      setPage(1)
+    } else {
+      loadApplications(page)
+    }
+  }, [editing, page, loadResumes, loadApplications])
 
   const openCreate = () => {
     setEditing(null)
@@ -127,8 +173,9 @@ export default function ApplicationTrackerPage() {
     try {
       await jobApplicationService.deleteJobApplication(deleteTarget.id)
       toast.success("Application deleted")
-      setApplications((prev) => prev.filter((a) => a.id !== deleteTarget.id))
       setDeleteTarget(null)
+      // Refetch the page so counts stay correct and an emptied last page clamps.
+      loadApplications(page)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete application.")
     } finally {
@@ -142,8 +189,8 @@ export default function ApplicationTrackerPage() {
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight">Application Tracker</h1>
           <p className="text-muted-foreground text-sm">
-            {applications.length > 0
-              ? `${applications.length} application${applications.length === 1 ? "" : "s"}`
+            {total > 0
+              ? `${total} application${total === 1 ? "" : "s"}`
               : "Track the roles you've applied to."}
           </p>
         </div>
@@ -151,7 +198,7 @@ export default function ApplicationTrackerPage() {
           <Button
             variant="outline"
             size="icon"
-            onClick={load}
+            onClick={refresh}
             disabled={isLoading}
             aria-label="Refresh"
           >
@@ -173,7 +220,7 @@ export default function ApplicationTrackerPage() {
       ) : error ? (
         <div className="bg-card flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
           <p className="font-medium">Couldn&apos;t load applications</p>
-          <Button variant="outline" onClick={load}>
+          <Button variant="outline" onClick={refresh}>
             <RefreshCw />
             Retry
           </Button>
@@ -333,12 +380,40 @@ export default function ApplicationTrackerPage() {
         </div>
       )}
 
+      {!error && total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground text-sm">
+            Page {page} of {totalPages}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1 || isLoading}
+            >
+              <ChevronLeft />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => p + 1)}
+              disabled={page >= totalPages || isLoading}
+            >
+              Next
+              <ChevronRight />
+            </Button>
+          </div>
+        </div>
+      )}
+
       <ApplicationFormSheet
         open={sheetOpen}
         onOpenChange={setSheetOpen}
         initial={editing}
         versionGroups={groups}
-        onSaved={load}
+        onSaved={handleSaved}
       />
 
       <GenerateInterviewSetSheet
@@ -355,7 +430,7 @@ export default function ApplicationTrackerPage() {
         open={coverLetterTarget != null}
         onOpenChange={(open) => !open && setCoverLetterTarget(null)}
         jobApplicationId={coverLetterTarget?.id ?? ""}
-        onChanged={load}
+        onChanged={refresh}
       />
 
       <SelectResumeDialog
@@ -363,7 +438,7 @@ export default function ApplicationTrackerPage() {
         onOpenChange={(open) => !open && setResumeTarget(null)}
         application={resumeTarget}
         groups={groups}
-        onChanged={load}
+        onChanged={refresh}
       />
 
       <ConfirmDialog

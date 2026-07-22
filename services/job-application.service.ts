@@ -133,6 +133,21 @@ interface ListEnvelope<T> {
   data: T[]
 }
 
+interface PaginatedEnvelope<T> extends ListEnvelope<T> {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
+export interface PaginatedJobApplications {
+  data: JobApplication[]
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
+
 interface Envelope<T> {
   status: string
   data: T
@@ -142,6 +157,29 @@ export const jobApplicationService = {
   listJobApplications: async (): Promise<JobApplication[]> => {
     const response = await api<ListEnvelope<JobApplication>>("job-applications", { method: "GET" })
     return response.data ?? []
+  },
+
+  // Page-based list for the tracker. Passing page/limit opts into the
+  // paginated backend response (the no-arg list above stays a full fetch).
+  listJobApplicationsPage: async ({
+    page,
+    limit,
+  }: {
+    page: number
+    limit: number
+  }): Promise<PaginatedJobApplications> => {
+    const query = new URLSearchParams({ page: String(page), limit: String(limit) })
+    const response = await api<PaginatedEnvelope<JobApplication>>(
+      `job-applications?${query.toString()}`,
+      { method: "GET" }
+    )
+    return {
+      data: response.data ?? [],
+      page: response.page,
+      limit: response.limit,
+      total: response.total,
+      totalPages: response.totalPages,
+    }
   },
 
   getJobApplication: async (id: string): Promise<JobApplication> => {
