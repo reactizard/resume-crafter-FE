@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { coverLetterService, type CoverLetter } from "@/services/cover-letter.service"
+import { jobApplicationService } from "@/services/job-application.service"
 import { resumeService, type Resume, type ResumeVersion } from "@/services/resume.service"
 import { ActivityChart, type ActivityWeek } from "./_components/activity-chart"
 import { ActivityFeed, type FeedItem } from "./_components/activity-feed"
@@ -23,6 +24,7 @@ export default function DashboardPage() {
   const [resumes, setResumes] = useState<Resume[]>([])
   const [versions, setVersions] = useState<VersionWithResume[]>([])
   const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([])
+  const [applicationCount, setApplicationCount] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(false)
 
@@ -30,9 +32,13 @@ export default function DashboardPage() {
     setIsLoading(true)
     setError(false)
     try {
-      const [resumeList, coverLetterList] = await Promise.all([
+      const [resumeList, coverLetterList, applicationPage] = await Promise.all([
         resumeService.listResumes(),
         coverLetterService.listCoverLetters().catch(() => [] as CoverLetter[]),
+        // Cheapest way to get just the total count of applications.
+        jobApplicationService
+          .listJobApplicationsPage({ page: 1, limit: 1 })
+          .catch(() => ({ total: 0 })),
       ])
       const versionArrays = await Promise.all(
         resumeList.map((r) => resumeService.listResumeVersions(r.id).catch(() => []))
@@ -43,6 +49,7 @@ export default function DashboardPage() {
       setResumes(resumeList)
       setVersions(merged)
       setCoverLetters(coverLetterList)
+      setApplicationCount(applicationPage.total)
     } catch {
       setError(true)
       toast.error("Failed to load dashboard data.")
@@ -116,7 +123,7 @@ export default function DashboardPage() {
 
   if (isLoading) return <DashboardSkeleton />
 
-  if (!error && resumes.length === 0 && coverLetters.length === 0) {
+  if (!error && resumes.length === 0 && coverLetters.length === 0 && applicationCount === 0) {
     return <DashboardEmptyState />
   }
 
@@ -131,6 +138,7 @@ export default function DashboardPage() {
         resumeCount={resumes.length}
         versionCount={versions.length}
         coverLetterCount={coverLetters.length}
+        applicationCount={applicationCount}
         lastActive={lastActive}
       />
 
