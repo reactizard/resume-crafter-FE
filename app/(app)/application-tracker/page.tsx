@@ -355,6 +355,7 @@ export default function ApplicationTrackerPage() {
         open={coverLetterTarget != null}
         onOpenChange={(open) => !open && setCoverLetterTarget(null)}
         jobApplicationId={coverLetterTarget?.id ?? ""}
+        onChanged={load}
       />
 
       <SelectResumeDialog
