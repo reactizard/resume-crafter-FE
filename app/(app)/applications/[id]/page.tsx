@@ -4,9 +4,11 @@ import { formatDistanceToNow, parseISO } from "date-fns"
 import {
   ArrowLeft,
   ExternalLink,
+  FileStack,
   FileText,
   MapPin,
   MessagesSquare,
+  Pencil,
   Plus,
   Sparkles,
   Trash2,
@@ -36,6 +38,8 @@ import {
 } from "@/services/interview.service"
 import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
 import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
+import { SelectResumeDialog } from "@/components/select-resume-dialog"
+import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 
 const LOCATION_TYPE_LABELS: Record<string, string> = {
   ONSITE: "On-site",
@@ -98,11 +102,14 @@ export default function ApplicationDetailPage() {
   const [app, setApp] = useState<JobApplication | null>(null)
   const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([])
   const [interviewSets, setInterviewSets] = useState<InterviewSet[]>([])
+  const [versionGroups, setVersionGroups] = useState<VersionGroup[]>([])
+  const [versionMap, setVersionMap] = useState<Map<string, VersionMeta>>(new Map())
   const [isLoading, setIsLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
 
   const [sheetOpen, setSheetOpen] = useState(false)
   const [coverSheetOpen, setCoverSheetOpen] = useState(false)
+  const [resumeDialogOpen, setResumeDialogOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -113,14 +120,20 @@ export default function ApplicationDetailPage() {
     try {
       const application = await jobApplicationService.getJobApplication(appId)
       setApp(application)
-      // These two are independent and non-critical — don't fail the page if
-      // one errors.
-      const [letters, sets] = await Promise.all([
+      // These are independent and non-critical — don't fail the page if one
+      // errors.
+      const [letters, sets, resumeData] = await Promise.all([
         coverLetterService.listCoverLettersForApplication(appId).catch(() => []),
         interviewService.listForApplication(appId).catch(() => []),
+        loadResumeVersionData().catch(() => ({
+          groups: [] as VersionGroup[],
+          versionMap: new Map<string, VersionMeta>(),
+        })),
       ])
       setCoverLetters(letters)
       setInterviewSets(sets)
+      setVersionGroups(resumeData.groups)
+      setVersionMap(resumeData.versionMap)
     } catch {
       setNotFound(true)
     } finally {
@@ -169,6 +182,8 @@ export default function ApplicationDetailPage() {
   }
 
   const location = locationLabel(app.location, app.locationType)
+  const attachedMeta = app.resumeVersionId ? versionMap.get(app.resumeVersionId) : undefined
+  const attachedResumeId = attachedMeta?.resumeId ?? app.resumeVersion?.resumeId
 
   return (
     <div className="flex flex-col gap-8">
@@ -212,6 +227,58 @@ export default function ApplicationDetailPage() {
           </a>
         )}
       </div>
+
+      {/* Resume */}
+      <section className="space-y-3">
+        <SectionHeader
+          icon={FileStack}
+          title="Resume"
+          action={
+            app.resumeVersionId ? (
+              <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
+                <Pencil />
+                Change
+              </Button>
+            ) : undefined
+          }
+        />
+        {app.resumeVersionId ? (
+          <Link
+            href={
+              attachedResumeId
+                ? `/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}`
+                : "#"
+            }
+            className="hover:border-primary/40 flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <FileText className="text-muted-foreground size-4 shrink-0" />
+              <div className="min-w-0">
+                <p className="truncate font-medium">{attachedMeta?.resumeTitle ?? "Resume"}</p>
+                <p className="text-muted-foreground truncate text-xs">
+                  {app.resumeVersion
+                    ? `v${app.resumeVersion.versionNumber}`
+                    : attachedMeta
+                      ? `v${attachedMeta.versionNumber}`
+                      : ""}
+                  {app.resumeVersion?.changeSummary ? ` · ${app.resumeVersion.changeSummary}` : ""}
+                </p>
+              </div>
+            </div>
+            <ExternalLink className="text-muted-foreground size-4 shrink-0" />
+          </Link>
+        ) : (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+              <p className="text-muted-foreground text-sm">No resume attached to this role yet.</p>
+              <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
+                <FileStack />
+                Select resume
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </section>
 
       {/* Cover Letters */}
       <section className="space-y-3">
@@ -312,6 +379,14 @@ export default function ApplicationDetailPage() {
           </div>
         )}
       </section>
+
+      <SelectResumeDialog
+        open={resumeDialogOpen}
+        onOpenChange={setResumeDialogOpen}
+        application={app}
+        groups={versionGroups}
+        onChanged={load}
+      />
 
       <GenerateCoverLetterSheet
         open={coverSheetOpen}

@@ -2,6 +2,7 @@
 
 import { formatDistanceToNow, parseISO } from "date-fns"
 import {
+  FileStack,
   FileText,
   MessagesSquare,
   MoreHorizontal,
@@ -37,17 +38,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { SelectResumeDialog } from "@/components/select-resume-dialog"
 import { formatDate } from "@/lib/date"
+import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 import { cn } from "@/lib/utils"
-import { resumeService } from "@/services/resume.service"
 import {
   jobApplicationService,
   STATUS_META,
   type JobApplication,
 } from "@/services/job-application.service"
-import { ApplicationFormSheet, type VersionGroup } from "./_components/application-form-sheet"
-
-type VersionMeta = { resumeId: string; resumeTitle: string; versionNumber: number }
+import { ApplicationFormSheet } from "./_components/application-form-sheet"
 
 const LOCATION_TYPE_LABELS: Record<string, string> = {
   ONSITE: "On-site",
@@ -86,34 +86,19 @@ export default function ApplicationTrackerPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [interviewTarget, setInterviewTarget] = useState<JobApplication | null>(null)
   const [coverLetterTarget, setCoverLetterTarget] = useState<JobApplication | null>(null)
+  const [resumeTarget, setResumeTarget] = useState<JobApplication | null>(null)
 
   const load = useCallback(async () => {
     setIsLoading(true)
     setError(false)
     try {
-      const [apps, resumes] = await Promise.all([
+      const [apps, resumeData] = await Promise.all([
         jobApplicationService.listJobApplications(),
-        resumeService.listResumes(),
+        loadResumeVersionData(),
       ])
-      const versionArrays = await Promise.all(
-        resumes.map((r) => resumeService.listResumeVersions(r.id).catch(() => []))
-      )
-      const nextGroups: VersionGroup[] = resumes
-        .map((r, i) => ({
-          resumeId: r.id,
-          resumeTitle: r.title,
-          versions: [...versionArrays[i]].sort((a, b) => b.versionNumber - a.versionNumber),
-        }))
-        .filter((g) => g.versions.length > 0)
-      const map = new Map<string, VersionMeta>()
-      resumes.forEach((r, i) =>
-        versionArrays[i].forEach((v) =>
-          map.set(v.id, { resumeId: r.id, resumeTitle: r.title, versionNumber: v.versionNumber })
-        )
-      )
       setApplications(apps)
-      setGroups(nextGroups)
-      setVersionMap(map)
+      setGroups(resumeData.groups)
+      setVersionMap(resumeData.versionMap)
     } catch {
       setError(true)
       toast.error("Failed to load applications.")
@@ -279,7 +264,7 @@ export default function ApplicationTrackerPage() {
                     <TableCell>
                       {meta ? (
                         <Link
-                          href={`/resume/versions/${meta.resumeId}`}
+                          href={`/resume/versions/create?resumeId=${meta.resumeId}&fromVersion=${app.resumeVersionId}`}
                           title={`v${meta.versionNumber} · ${meta.resumeTitle}`}
                           className="text-primary flex min-w-0 items-center gap-1 hover:underline"
                         >
@@ -321,6 +306,10 @@ export default function ApplicationTrackerPage() {
                               Generate interview questions
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={() => setResumeTarget(app)}>
+                              <FileStack className="size-4" />
+                              {app.resumeVersionId ? "Change resume" : "Select resume"}
+                            </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => openEdit(app)}>
                               <Pencil className="size-4" />
                               Edit
@@ -366,6 +355,14 @@ export default function ApplicationTrackerPage() {
         open={coverLetterTarget != null}
         onOpenChange={(open) => !open && setCoverLetterTarget(null)}
         jobApplicationId={coverLetterTarget?.id ?? ""}
+      />
+
+      <SelectResumeDialog
+        open={resumeTarget != null}
+        onOpenChange={(open) => !open && setResumeTarget(null)}
+        application={resumeTarget}
+        groups={groups}
+        onChanged={load}
       />
 
       <ConfirmDialog
