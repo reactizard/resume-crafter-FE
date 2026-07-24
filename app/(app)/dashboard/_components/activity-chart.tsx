@@ -9,11 +9,15 @@ export interface ActivityWeek {
   start: Date
   versions: number
   coverLetters: number
+  applications: number
 }
 
-const SERIES = [
-  { key: "versions" as const, label: "Versions", color: "var(--color-chart-1)" },
-  { key: "coverLetters" as const, label: "Cover letters", color: "var(--color-chart-2)" },
+type SeriesKey = "versions" | "coverLetters" | "applications"
+
+const SERIES: { key: SeriesKey; label: string; color: string }[] = [
+  { key: "versions", label: "Versions", color: "var(--color-chart-1)" },
+  { key: "coverLetters", label: "Cover letters", color: "var(--color-chart-2)" },
+  { key: "applications", label: "Applications", color: "var(--color-chart-3)" },
 ]
 
 const W = 720
@@ -31,8 +35,11 @@ export function ActivityChart({ weeks }: { weeks: ActivityWeek[] }) {
   const [hover, setHover] = useState<number | null>(null)
 
   const n = weeks.length
-  const total = weeks.reduce((sum, w) => sum + w.versions + w.coverLetters, 0)
-  const maxY = niceMax(Math.max(...weeks.map((w) => Math.max(w.versions, w.coverLetters)), 0))
+  const total = weeks.reduce(
+    (sum, w) => sum + SERIES.reduce((s, series) => s + w[series.key], 0),
+    0
+  )
+  const maxY = niceMax(Math.max(...weeks.flatMap((w) => SERIES.map((s) => w[s.key])), 0))
   const baseY = M.top + PLOT_H
 
   const xFor = (i: number) => (n <= 1 ? M.left + PLOT_W / 2 : M.left + (i / (n - 1)) * PLOT_W)
@@ -40,7 +47,7 @@ export function ActivityChart({ weeks }: { weeks: ActivityWeek[] }) {
 
   const ticks = [0, 1, 2, 3, 4].map((t) => (maxY / 4) * t)
 
-  const buildPaths = (key: "versions" | "coverLetters") => {
+  const buildPaths = (key: SeriesKey) => {
     const pts = weeks.map((w, i) => [xFor(i), yFor(w[key])] as const)
     const line = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0]},${p[1]}`).join(" ")
     const area = `${line} L ${xFor(n - 1)},${baseY} L ${xFor(0)},${baseY} Z`
@@ -83,7 +90,7 @@ export function ActivityChart({ weeks }: { weeks: ActivityWeek[] }) {
               viewBox={`0 0 ${W} ${H}`}
               className="w-full"
               role="img"
-              aria-label="Versions and cover letters created per week"
+              aria-label="Versions, cover letters, and applications created per week"
               onMouseMove={handleMove}
               onMouseLeave={() => setHover(null)}
             >

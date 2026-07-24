@@ -1,18 +1,24 @@
 "use client"
 
 import { formatDistanceToNow } from "date-fns"
-import { FileStack, GitCommitVertical } from "lucide-react"
+import { FileStack, GitCommitVertical, NotebookTabs, type LucideIcon } from "lucide-react"
 import Link from "next/link"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export interface FeedItem {
   id: string
-  kind: "version" | "cover-letter"
+  kind: "version" | "cover-letter" | "application"
   title: string
   subtitle: string
   createdAt: Date
   href: string
+}
+
+const KIND_ICON: Record<FeedItem["kind"], LucideIcon> = {
+  version: GitCommitVertical,
+  "cover-letter": FileStack,
+  application: NotebookTabs,
 }
 
 export function ActivityFeed({ items }: { items: FeedItem[] }) {
@@ -27,7 +33,7 @@ export function ActivityFeed({ items }: { items: FeedItem[] }) {
         ) : (
           <ul className="space-y-1">
             {items.map((item) => {
-              const Icon = item.kind === "version" ? GitCommitVertical : FileStack
+              const Icon = KIND_ICON[item.kind]
               return (
                 <li key={item.id}>
                   <Link
