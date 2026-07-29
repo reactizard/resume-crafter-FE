@@ -3,6 +3,12 @@ import type { ResumeVersion } from "./resume.service"
 
 export type LocationType = "ONSITE" | "REMOTE" | "HYBRID"
 
+// Known job-posting sources, mirroring the backend's JOB_SOURCES. The backend
+// derives the stored `source` name from a posting URL; this is the canonical
+// option set for the tracker's source filter (custom hosts a user has saved are
+// unioned in at render time). Expand as more boards are supported.
+export const JOB_SOURCES = ["LinkedIn", "Glassdoor", "Indeed"] as const
+
 export type ApplicationStatus =
   | "SAVED"
   | "READY_TO_APPLY"
@@ -160,6 +166,14 @@ export interface PaginatedJobApplications {
   totalPages: number
 }
 
+export interface JobApplicationFilters {
+  search?: string
+  status?: ApplicationStatus
+  // Multiple sources are OR'd together server-side.
+  sources?: string[]
+  locationType?: LocationType
+}
+
 interface Envelope<T> {
   status: string
   data: T
@@ -173,14 +187,23 @@ export const jobApplicationService = {
 
   // Page-based list for the tracker. Passing page/limit opts into the
   // paginated backend response (the no-arg list above stays a full fetch).
+  // Optional search + filters narrow the results server-side (across all pages).
   listJobApplicationsPage: async ({
     page,
     limit,
+    search,
+    status,
+    sources,
+    locationType,
   }: {
     page: number
     limit: number
-  }): Promise<PaginatedJobApplications> => {
+  } & JobApplicationFilters): Promise<PaginatedJobApplications> => {
     const query = new URLSearchParams({ page: String(page), limit: String(limit) })
+    if (search) query.set("search", search)
+    if (status) query.set("status", status)
+    if (sources && sources.length) query.set("source", sources.join(","))
+    if (locationType) query.set("locationType", locationType)
     const response = await api<PaginatedEnvelope<JobApplication>>(
       `job-applications?${query.toString()}`,
       { method: "GET" }
@@ -192,6 +215,14 @@ export const jobApplicationService = {
       total: response.total,
       totalPages: response.totalPages,
     }
+  },
+
+  // Distinct source names the user has, for the tracker's source filter.
+  listJobApplicationSources: async (): Promise<string[]> => {
+    const response = await api<ListEnvelope<string>>("job-applications/sources", {
+      method: "GET",
+    })
+    return response.data ?? []
   },
 
   getJobApplication: async (id: string): Promise<JobApplication> => {

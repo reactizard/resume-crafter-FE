@@ -2,6 +2,7 @@
 
 import { formatDistanceToNow, parseISO } from "date-fns"
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   FileStack,
@@ -12,12 +13,16 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 
 import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
@@ -28,9 +33,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -45,9 +55,14 @@ import { formatDate } from "@/lib/date"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 import { cn } from "@/lib/utils"
 import {
+  APPLICATION_STATUSES,
+  JOB_SOURCES,
   jobApplicationService,
   STATUS_META,
+  type ApplicationStatus,
   type JobApplication,
+  type JobApplicationFilters,
+  type LocationType,
 } from "@/services/job-application.service"
 import { ApplicationFormSheet } from "./_components/application-form-sheet"
 
@@ -57,6 +72,61 @@ const LOCATION_TYPE_LABELS: Record<string, string> = {
   ONSITE: "On-site",
   REMOTE: "Remote",
   HYBRID: "Hybrid",
+}
+
+type FilterOption = { value: string; label: string }
+
+const STATUS_OPTIONS: FilterOption[] = [
+  { value: "ALL", label: "All statuses" },
+  ...APPLICATION_STATUSES.map((s) => ({ value: s.value, label: s.label })),
+]
+
+const LOCATION_OPTIONS: FilterOption[] = [
+  { value: "ALL", label: "All locations" },
+  { value: "ONSITE", label: "On-site" },
+  { value: "REMOTE", label: "Remote" },
+  { value: "HYBRID", label: "Hybrid" },
+]
+
+// Reusable labelled filter: a button showing the active choice + a radio menu.
+function FilterDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: FilterOption[]
+  onChange: (value: string) => void
+}) {
+  const active = options.find((o) => o.value === value)
+  const isActive = value !== "ALL"
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(isActive && "border-primary/50 text-foreground")}
+        >
+          <span className="text-muted-foreground">{label}:</span>
+          {active?.label ?? "All"}
+          <ChevronDown className="size-4 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-72 overflow-auto">
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+          {options.map((o) => (
+            <DropdownMenuRadioItem key={o.value} value={o.value}>
+              {o.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 function locationLabel(app: JobApplication) {
@@ -87,6 +157,21 @@ export default function ApplicationTrackerPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState(false)
 
+  // Primary filters (always visible, apply instantly).
+  const [search, setSearch] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatus | "ALL">("ALL")
+
+  // Advanced filters live in the "More filters" popover and are staged: the
+  // draft values only take effect when Apply is pressed. Source is multi-select
+  // (checkboxes → OR'd); location is single-select (radios).
+  const [appliedSources, setAppliedSources] = useState<string[]>([])
+  const [appliedLocation, setAppliedLocation] = useState<LocationType | "ALL">("ALL")
+  const [draftSources, setDraftSources] = useState<string[]>([])
+  const [draftLocation, setDraftLocation] = useState<LocationType | "ALL">("ALL")
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [sources, setSources] = useState<string[]>([])
+
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<JobApplication | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<JobApplication | null>(null)
@@ -94,6 +179,39 @@ export default function ApplicationTrackerPage() {
   const [interviewTarget, setInterviewTarget] = useState<JobApplication | null>(null)
   const [coverLetterTarget, setCoverLetterTarget] = useState<JobApplication | null>(null)
   const [resumeTarget, setResumeTarget] = useState<JobApplication | null>(null)
+
+  // Debounce the search box so typing doesn't fire a request per keystroke.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const activeFilters = useMemo<JobApplicationFilters>(
+    () => ({
+      search: debouncedSearch || undefined,
+      status: statusFilter === "ALL" ? undefined : statusFilter,
+      sources: appliedSources.length ? appliedSources : undefined,
+      locationType: appliedLocation === "ALL" ? undefined : appliedLocation,
+    }),
+    [debouncedSearch, statusFilter, appliedSources, appliedLocation]
+  )
+  const hasActiveFilters = Boolean(
+    activeFilters.search ||
+      activeFilters.status ||
+      activeFilters.sources ||
+      activeFilters.locationType
+  )
+  // Count active advanced (popover) filter groups — shown as a badge.
+  const moreFilterCount =
+    (appliedSources.length ? 1 : 0) + (appliedLocation !== "ALL" ? 1 : 0)
+
+  // Known boards first, then any custom hosts the user has saved that aren't in
+  // the known list (so nothing is lost). No "All" entry — checkboxes.
+  const sourceNames = useMemo<string[]>(() => {
+    const known = JOB_SOURCES as readonly string[]
+    const extras = sources.filter((s) => !known.includes(s))
+    return [...JOB_SOURCES, ...extras]
+  }, [sources])
 
   // Resume version data (for labelling attached versions + the picker) is
   // independent of which page of applications is shown — load it separately so
@@ -107,55 +225,117 @@ export default function ApplicationTrackerPage() {
     setVersionMap(resumeData.versionMap)
   }, [])
 
-  const loadApplications = useCallback(async (targetPage: number) => {
-    setIsLoading(true)
-    setError(false)
-    try {
-      const result = await jobApplicationService.listJobApplicationsPage({
-        page: targetPage,
-        limit: PAGE_SIZE,
-      })
-      // A deletion can leave us past the last page — clamp back into range and
-      // let the effect reload the correct page.
-      if (result.total > 0 && targetPage > result.totalPages) {
-        setPage(result.totalPages)
-        return
-      }
-      setApplications(result.data)
-      setTotal(result.total)
-      setTotalPages(result.totalPages)
-    } catch {
-      setError(true)
-      toast.error("Failed to load applications.")
-    } finally {
-      setIsLoading(false)
-    }
+  const loadSources = useCallback(async () => {
+    const list = await jobApplicationService.listJobApplicationSources().catch(() => [])
+    setSources(list)
   }, [])
 
+  const loadApplications = useCallback(
+    async (targetPage: number, filters: JobApplicationFilters) => {
+      setIsLoading(true)
+      setError(false)
+      try {
+        const result = await jobApplicationService.listJobApplicationsPage({
+          page: targetPage,
+          limit: PAGE_SIZE,
+          ...filters,
+        })
+        // A deletion (or a filter change) can leave us past the last page —
+        // clamp back into range and let the effect reload the correct page.
+        if (result.total > 0 && targetPage > result.totalPages) {
+          setPage(result.totalPages)
+          return
+        }
+        setApplications(result.data)
+        setTotal(result.total)
+        setTotalPages(result.totalPages)
+      } catch {
+        setError(true)
+        toast.error("Failed to load applications.")
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    []
+  )
+
   useEffect(() => {
-    loadApplications(page)
-  }, [loadApplications, page])
+    loadApplications(page, activeFilters)
+  }, [loadApplications, page, activeFilters])
 
   useEffect(() => {
     loadResumes()
-  }, [loadResumes])
+    loadSources()
+  }, [loadResumes, loadSources])
 
-  // Reload the current page (and resume data) after a mutation or manual refresh.
+  // Reload the current page (and filter metadata) after a mutation or refresh.
   const refresh = useCallback(() => {
     loadResumes()
-    loadApplications(page)
-  }, [loadResumes, loadApplications, page])
+    loadSources()
+    loadApplications(page, activeFilters)
+  }, [loadResumes, loadSources, loadApplications, page, activeFilters])
 
   // After saving the form: a brand-new application lands on page 1 (newest
   // first), so jump there; edits just reload the current page in place.
   const handleSaved = useCallback(() => {
     loadResumes()
+    loadSources()
     if (!editing && page !== 1) {
       setPage(1)
     } else {
-      loadApplications(page)
+      loadApplications(page, activeFilters)
     }
-  }, [editing, page, loadResumes, loadApplications])
+  }, [editing, page, activeFilters, loadResumes, loadSources, loadApplications])
+
+  // Changing a live filter returns to the first page of the new result set.
+  const changeSearch = (value: string) => {
+    setSearch(value)
+    setPage(1)
+  }
+  const changeStatus = (value: string) => {
+    setStatusFilter(value as ApplicationStatus | "ALL")
+    setPage(1)
+  }
+
+  // Sync the draft to what's applied whenever the popover opens, so it always
+  // reflects the current state before editing.
+  const handleFiltersOpenChange = (open: boolean) => {
+    if (open) {
+      setDraftSources(appliedSources)
+      setDraftLocation(appliedLocation)
+    }
+    setFiltersOpen(open)
+  }
+  const toggleDraftSource = (name: string) => {
+    setDraftSources((prev) =>
+      prev.includes(name) ? prev.filter((s) => s !== name) : [...prev, name]
+    )
+  }
+  const applyMoreFilters = () => {
+    setAppliedSources(draftSources)
+    setAppliedLocation(draftLocation)
+    setPage(1)
+    setFiltersOpen(false)
+  }
+  const resetMoreFilters = () => {
+    setDraftSources([])
+    setDraftLocation("ALL")
+    setAppliedSources([])
+    setAppliedLocation("ALL")
+    setPage(1)
+  }
+
+  // Clears everything (search + status + advanced) — used by the empty state.
+  const clearAllFilters = () => {
+    setSearch("")
+    setDebouncedSearch("")
+    setStatusFilter("ALL")
+    setDraftSources([])
+    setDraftLocation("ALL")
+    setAppliedSources([])
+    setAppliedLocation("ALL")
+    setPage(1)
+  }
 
   const openCreate = () => {
     setEditing(null)
@@ -175,7 +355,7 @@ export default function ApplicationTrackerPage() {
       toast.success("Application deleted")
       setDeleteTarget(null)
       // Refetch the page so counts stay correct and an emptied last page clamps.
-      loadApplications(page)
+      loadApplications(page, activeFilters)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete application.")
     } finally {
@@ -211,6 +391,110 @@ export default function ApplicationTrackerPage() {
         </div>
       </div>
 
+      {/* Search + filters */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
+          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <Input
+            value={search}
+            onChange={(e) => changeSearch(e.target.value)}
+            placeholder="Search company, role, or keyword..."
+            className="pl-8"
+          />
+        </div>
+        <FilterDropdown
+          label="Status"
+          value={statusFilter}
+          options={STATUS_OPTIONS}
+          onChange={changeStatus}
+        />
+
+        <Popover open={filtersOpen} onOpenChange={handleFiltersOpenChange}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className={cn(moreFilterCount > 0 && "border-primary/50 text-foreground")}
+            >
+              <SlidersHorizontal className="size-4" />
+              More filters
+              {moreFilterCount > 0 && (
+                <span className="bg-primary text-primary-foreground ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-[11px] font-medium tabular-nums">
+                  {moreFilterCount}
+                </span>
+              )}
+              <ChevronDown className="size-4 opacity-60" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-72 p-0">
+            {/* All filter groups stacked in one scrollable panel. */}
+            <div className="max-h-[min(60vh,380px)] space-y-4 overflow-y-auto p-4">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Source</legend>
+                {sourceNames.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">No sources yet.</p>
+                ) : (
+                  sourceNames.map((name) => (
+                    <label
+                      key={name}
+                      className="flex cursor-pointer items-center gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        className="accent-primary size-4"
+                        checked={draftSources.includes(name)}
+                        onChange={() => toggleDraftSource(name)}
+                      />
+                      {name}
+                    </label>
+                  ))
+                )}
+              </fieldset>
+
+              <fieldset className="space-y-2 border-t pt-3">
+                <legend className="text-sm font-medium">Workplace location</legend>
+                {LOCATION_OPTIONS.map((o) => (
+                  <label
+                    key={o.value}
+                    className="flex cursor-pointer items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="radio"
+                      name="workplace-location"
+                      className="accent-primary size-4"
+                      checked={draftLocation === o.value}
+                      onChange={() => setDraftLocation(o.value as LocationType | "ALL")}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 border-t p-3">
+              <Button variant="ghost" size="sm" onClick={resetMoreFilters}>
+                Reset
+              </Button>
+              <Button size="sm" onClick={applyMoreFilters}>
+                Apply
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        {hasActiveFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearAllFilters}
+            className="text-muted-foreground"
+          >
+            <RotateCcw className="size-4" />
+            Reset
+          </Button>
+        )}
+      </div>
+
       {isLoading ? (
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => (
@@ -225,7 +509,23 @@ export default function ApplicationTrackerPage() {
             Retry
           </Button>
         </div>
-      ) : applications.length === 0 ? (
+      ) : total === 0 && hasActiveFilters ? (
+        <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
+          <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
+            <Search className="size-6" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-medium">No matching applications</p>
+            <p className="text-muted-foreground text-sm">
+              No applications match your search and filters.
+            </p>
+          </div>
+          <Button variant="outline" className="mt-2" onClick={clearAllFilters}>
+            <X />
+            Clear filters
+          </Button>
+        </div>
+      ) : total === 0 ? (
         <div className="bg-card flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed py-16 text-center">
           <div className="bg-primary/10 text-primary flex size-12 items-center justify-center rounded-full">
             <NotebookTabs className="size-6" />
