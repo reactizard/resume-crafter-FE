@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileStack,
   FileText,
+  Gauge,
   MapPin,
   MessagesSquare,
   Pencil,
@@ -38,6 +39,7 @@ import {
 } from "@/services/interview.service"
 import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
 import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
+import { ResumeMatchSheet } from "@/components/resume-match-sheet"
 import { SelectResumeDialog } from "@/components/select-resume-dialog"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 
@@ -110,6 +112,7 @@ export default function ApplicationDetailPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [coverSheetOpen, setCoverSheetOpen] = useState(false)
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false)
+  const [matchSheetOpen, setMatchSheetOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -280,6 +283,37 @@ export default function ApplicationDetailPage() {
         )}
       </section>
 
+      {/* Resume match — needs an attached version to analyze against the JD */}
+      {app.resumeVersionId && (
+        <section className="space-y-3">
+          <SectionHeader
+            icon={Gauge}
+            title="Resume match"
+            action={
+              app.jobDescription?.trim() ? (
+                <Button size="sm" variant="outline" onClick={() => setMatchSheetOpen(true)}>
+                  <Gauge />
+                  Analyze match
+                </Button>
+              ) : undefined
+            }
+          />
+          {app.jobDescription?.trim() ? (
+            <Card>
+              <CardContent className="text-muted-foreground py-8 text-center text-sm">
+                Score your resume against this job description, then tailor it for the role.
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="text-muted-foreground py-8 text-center text-sm">
+                Add a job description to this role to analyze how well your resume matches.
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      )}
+
       {/* Cover Letters */}
       <section className="space-y-3">
         <SectionHeader
@@ -386,6 +420,19 @@ export default function ApplicationDetailPage() {
         application={app}
         groups={versionGroups}
         onChanged={load}
+      />
+
+      <ResumeMatchSheet
+        open={matchSheetOpen}
+        onOpenChange={setMatchSheetOpen}
+        application={app}
+        onTailor={() => {
+          if (!attachedResumeId || !app.resumeVersionId) return
+          setMatchSheetOpen(false)
+          router.push(
+            `/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}&jobApplicationId=${app.id}`
+          )
+        }}
       />
 
       <GenerateCoverLetterSheet

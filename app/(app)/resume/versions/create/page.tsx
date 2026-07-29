@@ -20,7 +20,9 @@ import {
   Save,
   Sparkles,
   Trash2,
+  Undo2,
   User,
+  Wand2,
   Wrench,
 } from "lucide-react"
 import Link from "next/link"
@@ -42,6 +44,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
+import { jobApplicationService } from "@/services/job-application.service"
 import { resumeService } from "@/services/resume.service"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
@@ -380,6 +383,7 @@ function CreateResumeVersionContent() {
   const searchParams = useSearchParams()
   const resumeId = searchParams.get("resumeId")
   const sourceVersionId = searchParams.get("fromVersion")
+  const jobApplicationId = searchParams.get("jobApplicationId")
   const isNewResume = !resumeId
   const isPrefill = Boolean(resumeId && sourceVersionId)
 
@@ -395,6 +399,11 @@ function CreateResumeVersionContent() {
   const [pdfDownloading, setPdfDownloading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [isSummarizing, setIsSummarizing] = useState(false)
+  // Tailoring context: when arriving from a job application, we can AI-tailor
+  // the resume to that role. `preTailorData` backs the Undo.
+  const [tailorCompany, setTailorCompany] = useState<string | null>(null)
+  const [isTailoring, setIsTailoring] = useState(false)
+  const [preTailorData, setPreTailorData] = useState<JsonObject | null>(null)
   // Confirm before overwriting an existing version in place (destructive).
   const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false)
   const [currentStep, setCurrentStep] = useState<StepId>(1)
@@ -433,6 +442,47 @@ function CreateResumeVersionContent() {
       cancelled = true
     }
   }, [isPrefill, resumeId, sourceVersionId, router])
+
+  // Tailoring context: load the target company so we can label + enable the
+  // "Tailor for {company}" action. Only relevant when arriving from a job app.
+  useEffect(() => {
+    if (!jobApplicationId) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const application = await jobApplicationService.getJobApplication(jobApplicationId)
+        if (!cancelled) setTailorCompany(application.companyName)
+      } catch {
+        // Non-fatal — the editor still works, just without the tailor action.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [jobApplicationId])
+
+  const handleTailor = async () => {
+    if (!jobApplicationId || !sourceVersionId || !structuredResume) return
+    setIsTailoring(true)
+    try {
+      const revised = await jobApplicationService.tailorResume(jobApplicationId, sourceVersionId)
+      setPreTailorData(structuredResume)
+      setStructuredResume(revised as JsonObject)
+      if (tailorCompany) setChangeSummary(`Tailored for ${tailorCompany}`)
+      toast.success("Resume tailored — review the changes below.")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to tailor resume.")
+    } finally {
+      setIsTailoring(false)
+    }
+  }
+
+  const handleUndoTailor = () => {
+    if (!preTailorData) return
+    setStructuredResume(preTailorData)
+    setPreTailorData(null)
+    toast.success("Reverted to the pre-tailor resume.")
+  }
 
   const changeGroups = useMemo(
     () => (sourceData && structuredResume ? groupChanges(diffResumeData(sourceData, structuredResume)) : []),
@@ -526,10 +576,21 @@ function CreateResumeVersionContent() {
         targetResumeId = resume.id
       }
 
-      await resumeService.createResumeVersion(targetResumeId, {
+      const created = await resumeService.createResumeVersion(targetResumeId, {
         resumeData: structuredResume as Record<string, unknown>,
         changeSummary: changeSummary.trim() || undefined,
       })
+
+      // Tailored from a job application: point that application at the new
+      // version and return to the role.
+      if (jobApplicationId) {
+        await jobApplicationService
+          .updateJobApplication(jobApplicationId, { resumeVersionId: created.id })
+          .catch(() => toast.error("Saved the version, but couldn't attach it to the application."))
+        toast.success("New version saved and attached")
+        router.push(`/applications/${jobApplicationId}`)
+        return
+      }
 
       toast.success(isNewResume ? "Resume created" : "New version saved")
       router.push(`/resume/versions/${targetResumeId}`)
@@ -1104,6 +1165,41 @@ function CreateResumeVersionContent() {
               Adjust the structured fields. Changes flow through to the template preview.
             </p>
           </div>
+
+          {jobApplicationId && tailorCompany && structuredResume && (
+            <div className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
+              <div className="flex items-start gap-3">
+                <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+                  <Wand2 className="size-5" />
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium">Tailor for {tailorCompany}</p>
+                  <p className="text-muted-foreground text-xs">
+                    Rewrite this resume to emphasize what matches the role. Review the changes on
+                    the Template step, then save as a new version.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {preTailorData && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleUndoTailor}
+                    disabled={isTailoring}
+                  >
+                    <Undo2 />
+                    Undo
+                  </Button>
+                )}
+                <Button type="button" size="sm" onClick={handleTailor} disabled={isTailoring}>
+                  {isTailoring ? <Loader2 className="animate-spin" /> : <Wand2 />}
+                  {preTailorData ? "Re-tailor" : "Tailor for this role"}
+                </Button>
+              </div>
+            </div>
+          )}
 
           {isNewResume ? (
             <div className="space-y-2">

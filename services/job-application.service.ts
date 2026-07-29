@@ -127,6 +127,18 @@ export interface CreateJobApplicationPayload {
 
 export type UpdateJobApplicationPayload = Partial<CreateJobApplicationPayload>
 
+export interface ResumeMatchResult {
+  overallScore: number
+  breakdown: {
+    skillsMatch: number
+    experienceMatch: number
+    keywordMatch: number
+  }
+  matchedKeywords: string[]
+  missingKeywords: string[]
+  suggestions: string[]
+}
+
 interface ListEnvelope<T> {
   status: string
   results: number
@@ -210,5 +222,35 @@ export const jobApplicationService = {
 
   deleteJobApplication: async (id: string): Promise<void> => {
     await api(`job-applications/${id}`, { method: "DELETE" })
+  },
+
+  // Ephemeral resume-vs-JD match analysis (score + gaps). Defaults to the
+  // version attached to the application when resumeVersionId is omitted.
+  analyzeResumeMatch: async (
+    appId: string,
+    resumeVersionId?: string | null
+  ): Promise<ResumeMatchResult> => {
+    const response = await api<Envelope<ResumeMatchResult>>(
+      `job-applications/${appId}/resume-match`,
+      { method: "POST", body: { resumeVersionId: resumeVersionId ?? undefined } }
+    )
+    return response.data
+  },
+
+  // Returns a revised resumeData tailored to the application's JD. The caller
+  // persists it as a new version via resumeService.createResumeVersion.
+  tailorResume: async (
+    appId: string,
+    resumeVersionId?: string | null,
+    customInstructions?: string
+  ): Promise<Record<string, unknown>> => {
+    const response = await api<Envelope<Record<string, unknown>>>(
+      `job-applications/${appId}/tailor-resume`,
+      {
+        method: "POST",
+        body: { resumeVersionId: resumeVersionId ?? undefined, customInstructions },
+      }
+    )
+    return response.data
   },
 }
