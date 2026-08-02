@@ -1166,7 +1166,7 @@ function CreateResumeVersionContent() {
             </p>
           </div>
 
-          {jobApplicationId && tailorCompany && structuredResume && (
+          {jobApplicationId && sourceVersionId && tailorCompany && structuredResume && (
             <div className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
               <div className="flex items-start gap-3">
                 <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">

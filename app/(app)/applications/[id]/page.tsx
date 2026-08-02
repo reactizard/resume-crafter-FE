@@ -42,6 +42,7 @@ import {
 import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
 import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
 import { ResumeMatchSheet } from "@/components/resume-match-sheet"
+import { CreateVersionDialog } from "@/components/create-version-dialog"
 import { SelectResumeDialog } from "@/components/select-resume-dialog"
 import { downloadApplicationMaterials } from "@/lib/download-materials"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
@@ -116,6 +117,7 @@ export default function ApplicationDetailPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [coverSheetOpen, setCoverSheetOpen] = useState(false)
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false)
+  const [createVersionOpen, setCreateVersionOpen] = useState(false)
   const [matchSheetOpen, setMatchSheetOpen] = useState(false)
   const [downloadingAll, setDownloadingAll] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
@@ -310,10 +312,16 @@ export default function ApplicationDetailPage() {
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
               <p className="text-muted-foreground text-sm">No resume attached to this role yet.</p>
-              <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
-                <FileStack />
-                Select resume
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
+                  <FileStack />
+                  Select resume
+                </Button>
+                <Button size="sm" onClick={() => setCreateVersionOpen(true)}>
+                  <Plus />
+                  Create resume
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}
@@ -456,6 +464,13 @@ export default function ApplicationDetailPage() {
         application={app}
         groups={versionGroups}
         onChanged={load}
+      />
+
+      <CreateVersionDialog
+        open={createVersionOpen}
+        onOpenChange={setCreateVersionOpen}
+        jobApplicationId={app.id}
+        groups={versionGroups}
       />
 
       <ResumeMatchSheet
