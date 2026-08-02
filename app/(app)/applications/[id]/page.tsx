@@ -3,10 +3,12 @@
 import { formatDistanceToNow, parseISO } from "date-fns"
 import {
   ArrowLeft,
+  Download,
   ExternalLink,
   FileStack,
   FileText,
   Gauge,
+  Loader2,
   MapPin,
   MessagesSquare,
   Pencil,
@@ -41,6 +43,7 @@ import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-she
 import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
 import { ResumeMatchSheet } from "@/components/resume-match-sheet"
 import { SelectResumeDialog } from "@/components/select-resume-dialog"
+import { downloadApplicationMaterials } from "@/lib/download-materials"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 
 const LOCATION_TYPE_LABELS: Record<string, string> = {
@@ -96,6 +99,7 @@ function SectionHeader({
   )
 }
 
+
 export default function ApplicationDetailPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
@@ -113,6 +117,7 @@ export default function ApplicationDetailPage() {
   const [coverSheetOpen, setCoverSheetOpen] = useState(false)
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false)
   const [matchSheetOpen, setMatchSheetOpen] = useState(false)
+  const [downloadingAll, setDownloadingAll] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -163,6 +168,21 @@ export default function ApplicationDetailPage() {
     }
   }
 
+  const handleDownloadAll = async () => {
+    if (!app) return
+    setDownloadingAll(true)
+    try {
+      const downloaded = await downloadApplicationMaterials(app, coverLetters)
+      if (downloaded) toast.success("Download ready")
+      else toast.error("No materials to download.")
+    } catch (err) {
+      console.error(err)
+      toast.error("Failed to prepare download.")
+    } finally {
+      setDownloadingAll(false)
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="flex flex-col gap-6">
@@ -187,6 +207,9 @@ export default function ApplicationDetailPage() {
   const location = locationLabel(app.location, app.locationType)
   const attachedMeta = app.resumeVersionId ? versionMap.get(app.resumeVersionId) : undefined
   const attachedResumeId = attachedMeta?.resumeId ?? app.resumeVersion?.resumeId
+  const hasResumeMaterial = Boolean(app.resumeVersionId && app.resumeVersion?.resumeData)
+  const hasCoverMaterial = coverLetters.some((c) => c.content?.trim())
+  const canDownloadAll = hasResumeMaterial || hasCoverMaterial
 
   return (
     <div className="flex flex-col gap-8">
@@ -198,19 +221,32 @@ export default function ApplicationDetailPage() {
             Applications
           </Link>
         </Button>
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
-            <span
-              className={cn(
-                "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-                STATUS_META[app.status].badge
-              )}
-            >
-              {STATUS_META[app.status].label}
-            </span>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+                  STATUS_META[app.status].badge
+                )}
+              >
+                {STATUS_META[app.status].label}
+              </span>
+            </div>
+            <p className="text-muted-foreground">{app.companyName}</p>
           </div>
-          <p className="text-muted-foreground">{app.companyName}</p>
+          {canDownloadAll && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadAll}
+              disabled={downloadingAll}
+            >
+              {downloadingAll ? <Loader2 className="animate-spin" /> : <Download />}
+              Download all
+            </Button>
+          )}
         </div>
         {location && (
           <p className="text-muted-foreground flex items-center gap-1 text-sm">

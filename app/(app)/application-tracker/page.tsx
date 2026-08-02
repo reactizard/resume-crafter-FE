@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileStack,
   FileText,
   MessagesSquare,
@@ -51,6 +52,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { SelectResumeDialog } from "@/components/select-resume-dialog"
+import { coverLetterService } from "@/services/cover-letter.service"
+import { downloadApplicationMaterials } from "@/lib/download-materials"
 import { formatDate } from "@/lib/date"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
 import { cn } from "@/lib/utils"
@@ -363,6 +366,24 @@ export default function ApplicationTrackerPage() {
     }
   }
 
+  // List rows don't carry the resume data or cover letters, so fetch the full
+  // record + its cover letters before bundling the download.
+  const handleDownload = async (application: JobApplication) => {
+    const toastId = toast.loading("Preparing download…")
+    try {
+      const [full, letters] = await Promise.all([
+        jobApplicationService.getJobApplication(application.id),
+        coverLetterService.listCoverLettersForApplication(application.id).catch(() => []),
+      ])
+      const downloaded = await downloadApplicationMaterials(full, letters)
+      if (downloaded) toast.success("Download ready", { id: toastId })
+      else toast.error("No resume or cover letter to download.", { id: toastId })
+    } catch (err) {
+      console.error(err)
+      toast.error("Failed to prepare download.", { id: toastId })
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -656,6 +677,10 @@ export default function ApplicationTrackerPage() {
                             <DropdownMenuItem onSelect={() => setResumeTarget(app)}>
                               <FileStack className="size-4" />
                               {app.resumeVersionId ? "Change resume" : "Select resume"}
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => handleDownload(app)}>
+                              <Download className="size-4" />
+                              Download materials
                             </DropdownMenuItem>
                             <DropdownMenuItem onSelect={() => openEdit(app)}>
                               <Pencil className="size-4" />
