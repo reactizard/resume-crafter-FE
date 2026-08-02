@@ -122,6 +122,13 @@ interface Envelope<T> {
 }
 
 export const interviewService = {
+  // Every interview set the user has (with parent application summary), for the
+  // Interview Prep overview grouped by role.
+  listAll: async (): Promise<InterviewSet[]> => {
+    const response = await api<ListEnvelope<InterviewSet>>("interview-sets", { method: "GET" })
+    return response.data ?? []
+  },
+
   listForApplication: async (jobApplicationId: string): Promise<InterviewSet[]> => {
     const response = await api<ListEnvelope<InterviewSet>>(
       `job-applications/${jobApplicationId}/interview-sets`,
