@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2, Mail } from "lucide-react"
-import { useState } from "react"
+import { type ComponentProps, type CSSProperties, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,38 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentUser } from "@/components/user-provider"
 import { authService, type User } from "@/services/auth.service"
+
+// Input that resists browser autofill. Two defenses:
+//  - loads read-only (so autofill skips it on page load) and unlocks on focus.
+//  - `masked` renders a "password" field as type="text" masked with CSS, so the
+//    browser never sees a password field to offer saved credentials for. Chrome
+//    ignores autocomplete="off" on real password fields, so this is what
+//    reliably stops the password dropdown on the account page.
+function ManualInput({
+  masked,
+  style,
+  ...props
+}: ComponentProps<typeof Input> & { masked?: boolean }) {
+  const [locked, setLocked] = useState(true)
+  const maskedStyle: CSSProperties | undefined = masked
+    ? ({ ...style, WebkitTextSecurity: "disc" } as CSSProperties)
+    : style
+  return (
+    <Input
+      {...props}
+      type={masked ? "text" : props.type}
+      style={maskedStyle}
+      readOnly={locked || props.readOnly}
+      onFocus={(e) => {
+        setLocked(false)
+        props.onFocus?.(e)
+      }}
+      autoComplete="off"
+      data-1p-ignore="true"
+      data-lpignore="true"
+    />
+  )
+}
 
 export default function AccountPage() {
   const { user, setUser, isLoading } = useCurrentUser()
@@ -81,7 +113,7 @@ function ProfileCard({ user, onUpdated }: { user: User; onUpdated: (user: User) 
       <CardContent className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="account-name">Full name</Label>
-          <Input
+          <ManualInput
             id="account-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -164,36 +196,33 @@ function PasswordCard({ user, onUpdated }: { user: User; onUpdated: (user: User)
         {hasPassword && (
           <div className="space-y-2">
             <Label htmlFor="current-password">Current password</Label>
-            <Input
+            <ManualInput
               id="current-password"
-              type="password"
+              masked
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="current-password"
               disabled={isSaving}
             />
           </div>
         )}
         <div className="space-y-2">
           <Label htmlFor="new-password">New password</Label>
-          <Input
+          <ManualInput
             id="new-password"
-            type="password"
+            masked
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="At least 6 characters"
-            autoComplete="new-password"
             disabled={isSaving}
           />
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirm-password">Confirm new password</Label>
-          <Input
+          <ManualInput
             id="confirm-password"
-            type="password"
+            masked
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            autoComplete="new-password"
             disabled={isSaving}
           />
         </div>
