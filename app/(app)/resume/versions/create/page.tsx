@@ -45,13 +45,14 @@ import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
 import { jobApplicationService } from "@/services/job-application.service"
-import { resumeService } from "@/services/resume.service"
+import { resumeService, type ResumeVersion } from "@/services/resume.service"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { DiffList } from "../[resumeId]/_components/diff-list"
 import { diffResumeData, groupChanges } from "../[resumeId]/_components/resume-diff"
 import { Stepper } from "./_components/stepper"
+import { VersionPicker } from "./_components/version-picker"
 import { TemplatePicker } from "./_components/template-picker"
 import {
   DEFAULT_TEMPLATE_ID,
@@ -394,6 +395,13 @@ function CreateResumeVersionContent() {
   const [sourceData, setSourceData] = useState<JsonObject | null>(null)
   const [sourceVersionNumber, setSourceVersionNumber] = useState<number | null>(null)
   const [isLoadingSource, setIsLoadingSource] = useState(isPrefill)
+  // Base version being edited. Starts at the version passed in the URL, but the
+  // user can switch it to any other version of the same resume (see the "Base
+  // version" picker in the Edit step). Switching reloads that version fresh.
+  const [versions, setVersions] = useState<ResumeVersion[]>([])
+  const [baseVersionId, setBaseVersionId] = useState<string | null>(sourceVersionId)
+  const [isSwitchingBase, setIsSwitchingBase] = useState(false)
+  const [pendingBaseVersionId, setPendingBaseVersionId] = useState<string | null>(null)
   const [pdfPageImages, setPdfPageImages] = useState<string[] | null>(null)
   const [isRenderingSnapshot, setIsRenderingSnapshot] = useState(false)
   const [pdfDownloading, setPdfDownloading] = useState(false)
@@ -414,13 +422,14 @@ function CreateResumeVersionContent() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const router = useRouter()
 
-  // Prefill mode: load an existing version to edit into a new one (skips Upload).
+  // Prefill mode: load the base version to edit into a new one (skips Upload).
+  // Re-runs whenever the user switches the base version.
   useEffect(() => {
-    if (!isPrefill || !resumeId || !sourceVersionId) return
+    if (!isPrefill || !resumeId || !baseVersionId) return
     let cancelled = false
     void (async () => {
       try {
-        const version = await resumeService.getResumeVersion(resumeId, sourceVersionId)
+        const version = await resumeService.getResumeVersion(resumeId, baseVersionId)
         if (cancelled) return
         const data = normalizeContactData(version.resumeData as JsonObject)
         setStructuredResume(data)
@@ -435,13 +444,33 @@ function CreateResumeVersionContent() {
         toast.error(message)
         router.push(`/resume/versions/${resumeId}`)
       } finally {
-        if (!cancelled) setIsLoadingSource(false)
+        if (!cancelled) {
+          setIsLoadingSource(false)
+          setIsSwitchingBase(false)
+        }
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [isPrefill, resumeId, sourceVersionId, router])
+  }, [isPrefill, resumeId, baseVersionId, router])
+
+  // Load all versions of this resume to populate the base-version picker.
+  useEffect(() => {
+    if (!isPrefill || !resumeId) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const list = await resumeService.listResumeVersions(resumeId)
+        if (!cancelled) setVersions(list)
+      } catch {
+        // Non-fatal — the picker just won't render; editing still works.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isPrefill, resumeId])
 
   // Tailoring context: load the target company so we can label + enable the
   // "Tailor for {company}" action. Only relevant when arriving from a job app.
@@ -462,10 +491,10 @@ function CreateResumeVersionContent() {
   }, [jobApplicationId])
 
   const handleTailor = async () => {
-    if (!jobApplicationId || !sourceVersionId || !structuredResume) return
+    if (!jobApplicationId || !baseVersionId || !structuredResume) return
     setIsTailoring(true)
     try {
-      const revised = await jobApplicationService.tailorResume(jobApplicationId, sourceVersionId)
+      const revised = await jobApplicationService.tailorResume(jobApplicationId, baseVersionId)
       setPreTailorData(structuredResume)
       setStructuredResume(revised as JsonObject)
       if (tailorCompany) setChangeSummary(`Tailored for ${tailorCompany}`)
@@ -488,6 +517,32 @@ function CreateResumeVersionContent() {
     () => (sourceData && structuredResume ? groupChanges(diffResumeData(sourceData, structuredResume)) : []),
     [sourceData, structuredResume]
   )
+
+  // Versions for the base-version picker, newest first; the highest number is
+  // the current "latest".
+  const sortedVersions = useMemo(
+    () => [...versions].sort((a, b) => b.versionNumber - a.versionNumber),
+    [versions]
+  )
+  const latestVersionId = sortedVersions[0]?.id
+
+  const switchBase = (nextId: string) => {
+    // Drop any tailor-undo state; the loader effect resets the form to the
+    // newly selected version.
+    setPreTailorData(null)
+    setIsSwitchingBase(true)
+    setBaseVersionId(nextId)
+  }
+
+  const handleBaseVersionChange = (nextId: string) => {
+    if (!nextId || nextId === baseVersionId) return
+    // Confirm before throwing away in-progress edits.
+    if (changeGroups.length > 0) {
+      setPendingBaseVersionId(nextId)
+    } else {
+      switchBase(nextId)
+    }
+  }
 
   const editSteps = isPrefill
     ? [
@@ -559,8 +614,8 @@ function CreateResumeVersionContent() {
     setIsSaving(true)
     try {
       // Editing an existing version with "update" selected overwrites it in place.
-      if (isPrefill && mode === "update" && resumeId && sourceVersionId) {
-        await resumeService.updateResumeVersion(resumeId, sourceVersionId, {
+      if (isPrefill && mode === "update" && resumeId && baseVersionId) {
+        await resumeService.updateResumeVersion(resumeId, baseVersionId, {
           resumeData: structuredResume as Record<string, unknown>,
           changeSummary: changeSummary.trim() || undefined,
         })
@@ -604,12 +659,12 @@ function CreateResumeVersionContent() {
   }
 
   const handleGenerateChangeSummary = async () => {
-    if (!resumeId || !sourceVersionId || !structuredResume) return
+    if (!resumeId || !baseVersionId || !structuredResume) return
     setIsSummarizing(true)
     try {
       const summary = await resumeService.generateChangeSummary(
         resumeId,
-        sourceVersionId,
+        baseVersionId,
         structuredResume as Record<string, unknown>
       )
       if (!summary.trim()) throw new Error("Empty summary response")
@@ -1166,6 +1221,27 @@ function CreateResumeVersionContent() {
             </p>
           </div>
 
+          {isPrefill && sortedVersions.length > 1 && (
+            <div className="space-y-1.5">
+              <Label>Base version</Label>
+              <div className="flex items-center gap-2">
+                <VersionPicker
+                  versions={sortedVersions}
+                  value={baseVersionId}
+                  latestVersionId={latestVersionId}
+                  disabled={isSwitchingBase}
+                  onChange={handleBaseVersionChange}
+                />
+                {isSwitchingBase && (
+                  <Loader2 className="text-muted-foreground size-4 animate-spin" />
+                )}
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Start from any version — switching discards unsaved edits.
+              </p>
+            </div>
+          )}
+
           {jobApplicationId && sourceVersionId && tailorCompany && structuredResume && (
             <div className="border-primary/30 bg-primary/5 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
               <div className="flex items-start gap-3">
@@ -1446,6 +1522,19 @@ function CreateResumeVersionContent() {
         confirmLabel={isSaving ? "Updating..." : "Update version"}
         onConfirm={() => handleSave("update")}
         isConfirming={isSaving}
+        destructive
+      />
+
+      <ConfirmDialog
+        open={pendingBaseVersionId != null}
+        onOpenChange={(open) => !open && setPendingBaseVersionId(null)}
+        title="Switch base version?"
+        description="Your in-progress edits will be discarded and the selected version will be loaded fresh."
+        confirmLabel="Switch version"
+        onConfirm={() => {
+          if (pendingBaseVersionId) switchBase(pendingBaseVersionId)
+          setPendingBaseVersionId(null)
+        }}
         destructive
       />
     </div>
