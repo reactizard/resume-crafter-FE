@@ -30,10 +30,12 @@ import {
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
 import { authService } from "@/services/auth.service"
+import { useCurrentUser } from "@/components/user-provider"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu"
 
@@ -87,6 +89,7 @@ function useIsActive() {
 export function AppSidebar() {
   const router = useRouter()
   const isActive = useIsActive()
+  const { user } = useCurrentUser()
   const [openKey, setOpenKey] = useState<string | null>("Resume Crafter")
   const [isMounted, setIsMounted] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -175,18 +178,28 @@ export function AppSidebar() {
             {isMounted ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton>
-                    <User2 /> Username
-                    <ChevronUp className="ml-auto" />
+                  <SidebarMenuButton className="h-auto">
+                    <User2 className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {user?.name ?? "Account"}
+                    </span>
+                    <ChevronUp className="ml-auto shrink-0" />
                   </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" className="w-[--radix-popper-anchor-width]">
-                  <DropdownMenuItem>
-                    <span>Account</span>
+                  {user && (
+                    <>
+                      <div className="px-2 py-1.5">
+                        <p className="truncate text-sm font-medium">{user.name}</p>
+                        <p className="text-muted-foreground truncate text-xs">{user.email}</p>
+                      </div>
+                      <DropdownMenuSeparator />
+                    </>
+                  )}
+                  <DropdownMenuItem asChild>
+                    <Link href="/account">Account settings</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <span>Billing</span>
-                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem disabled={isLoggingOut} onClick={handleLogout}>
                     <span>{isLoggingOut ? "Signing out..." : "Sign out"}</span>
                   </DropdownMenuItem>
@@ -194,7 +207,7 @@ export function AppSidebar() {
               </DropdownMenu>
             ) : (
               <SidebarMenuButton>
-                <User2 /> Username
+                <User2 /> Account
                 <ChevronUp className="ml-auto" />
               </SidebarMenuButton>
             )}

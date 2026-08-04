@@ -16,6 +16,18 @@ export interface User {
   name: string
   email: string
   role: string
+  // Whether the account has a password set. Google-only accounts don't, so the
+  // account page shows "Set a password" instead of "Change password".
+  hasPassword?: boolean
+}
+
+export interface UpdateProfilePayload {
+  name: string
+}
+
+export interface ChangePasswordPayload {
+  currentPassword?: string
+  newPassword: string
 }
 
 // Backend wraps auth payloads as { status, data: { user, token } }. Auth is
@@ -61,6 +73,22 @@ export const authService = {
 
   getCurrentUser: async (): Promise<User> => {
     const response = await api<MeEnvelope>("auth/me", { method: "GET" })
+    return response.data.user
+  },
+
+  updateProfile: async (payload: UpdateProfilePayload): Promise<User> => {
+    const response = await api<MeEnvelope>("auth/me", {
+      method: "PATCH",
+      body: payload,
+    })
+    return response.data.user
+  },
+
+  changePassword: async (payload: ChangePasswordPayload): Promise<User> => {
+    const response = await api<MeEnvelope>("auth/me/password", {
+      method: "PATCH",
+      body: payload,
+    })
     return response.data.user
   },
 
