@@ -26,18 +26,24 @@ const BREAKDOWN_LABELS: { key: keyof ResumeMatchResult["breakdown"]; label: stri
   { key: "keywordMatch", label: "Keywords" },
 ]
 
-// Analyzes how well the application's attached resume version matches its job
-// description, then offers to tailor the resume. Result is ephemeral —
-// re-computed each time the sheet opens.
+// Analyzes how well a resume matches the application's job description, then
+// offers to tailor it. Result is ephemeral — re-computed each time the sheet
+// opens. By default it scores the application's attached version; pass
+// `resumeData` to score live, unsaved editor content instead, or
+// `resumeVersionId` to score a specific version.
 export function ResumeMatchSheet({
   open,
   onOpenChange,
   application,
+  resumeVersionId,
+  resumeData,
   onTailor,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   application: JobApplication | null
+  resumeVersionId?: string | null
+  resumeData?: Record<string, unknown> | null
   onTailor: () => void
 }) {
   const [result, setResult] = useState<ResumeMatchResult | null>(null)
@@ -49,7 +55,8 @@ export function ResumeMatchSheet({
     try {
       const res = await jobApplicationService.analyzeResumeMatch(
         application.id,
-        application.resumeVersionId
+        resumeVersionId ?? application.resumeVersionId,
+        resumeData
       )
       setResult(res)
     } catch (err) {
@@ -57,7 +64,7 @@ export function ResumeMatchSheet({
     } finally {
       setIsPending(false)
     }
-  }, [application])
+  }, [application, resumeVersionId, resumeData])
 
   // Run a fresh analysis whenever the sheet opens for an application.
   useEffect(() => {
@@ -69,11 +76,11 @@ export function ResumeMatchSheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
         <SheetHeader className="border-b">
           <SheetTitle>Resume match</SheetTitle>
           <SheetDescription>
-            How well your attached resume fits{" "}
+            How well your resume fits{" "}
             {application ? `${application.jobTitle} @ ${application.companyName}` : "this role"}.
           </SheetDescription>
         </SheetHeader>

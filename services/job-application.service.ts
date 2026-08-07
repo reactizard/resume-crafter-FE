@@ -256,14 +256,23 @@ export const jobApplicationService = {
   },
 
   // Ephemeral resume-vs-JD match analysis (score + gaps). Defaults to the
-  // version attached to the application when resumeVersionId is omitted.
+  // version attached to the application when resumeVersionId is omitted. Pass
+  // `resumeData` to score live, unsaved editor content instead of a stored
+  // version (it takes precedence server-side).
   analyzeResumeMatch: async (
     appId: string,
-    resumeVersionId?: string | null
+    resumeVersionId?: string | null,
+    resumeData?: Record<string, unknown> | null
   ): Promise<ResumeMatchResult> => {
     const response = await api<Envelope<ResumeMatchResult>>(
       `job-applications/${appId}/resume-match`,
-      { method: "POST", body: { resumeVersionId: resumeVersionId ?? undefined } }
+      {
+        method: "POST",
+        body: {
+          resumeVersionId: resumeVersionId ?? undefined,
+          resumeData: resumeData ?? undefined,
+        },
+      }
     )
     return response.data
   },

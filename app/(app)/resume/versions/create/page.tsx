@@ -9,6 +9,7 @@ import {
   Download,
   FileText,
   FolderGit2,
+  Gauge,
   GraduationCap,
   Languages,
   Link2,
@@ -44,9 +45,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { api } from "@/services/api"
-import { jobApplicationService } from "@/services/job-application.service"
+import { jobApplicationService, type JobApplication } from "@/services/job-application.service"
 import { resumeService, type ResumeVersion } from "@/services/resume.service"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ResumeMatchSheet } from "@/components/resume-match-sheet"
 import { EnhanceableTextarea } from "./_components/enhanceable-textarea"
 import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { DiffList } from "../[resumeId]/_components/diff-list"
@@ -408,10 +410,12 @@ function CreateResumeVersionContent() {
   const [isSaving, setIsSaving] = useState(false)
   const [isSummarizing, setIsSummarizing] = useState(false)
   // Tailoring context: when arriving from a job application, we can AI-tailor
-  // the resume to that role. `preTailorData` backs the Undo.
-  const [tailorCompany, setTailorCompany] = useState<string | null>(null)
+  // the resume to that role and analyze the match. `preTailorData` backs the Undo.
+  const [application, setApplication] = useState<JobApplication | null>(null)
+  const [matchOpen, setMatchOpen] = useState(false)
   const [isTailoring, setIsTailoring] = useState(false)
   const [preTailorData, setPreTailorData] = useState<JsonObject | null>(null)
+  const tailorCompany = application?.companyName ?? null
   // Confirm before overwriting an existing version in place (destructive).
   const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false)
   const [currentStep, setCurrentStep] = useState<StepId>(1)
@@ -472,15 +476,16 @@ function CreateResumeVersionContent() {
     }
   }, [isPrefill, resumeId])
 
-  // Tailoring context: load the target company so we can label + enable the
-  // "Tailor for {company}" action. Only relevant when arriving from a job app.
+  // Tailoring context: load the application so we can label + enable the
+  // "Tailor for {company}" and "Analyze match" actions. Only relevant when
+  // arriving from a job app.
   useEffect(() => {
     if (!jobApplicationId) return
     let cancelled = false
     void (async () => {
       try {
-        const application = await jobApplicationService.getJobApplication(jobApplicationId)
-        if (!cancelled) setTailorCompany(application.companyName)
+        const app = await jobApplicationService.getJobApplication(jobApplicationId)
+        if (!cancelled) setApplication(app)
       } catch {
         // Non-fatal — the editor still works, just without the tailor action.
       }
@@ -1257,6 +1262,18 @@ function CreateResumeVersionContent() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                {application?.jobDescription?.trim() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMatchOpen(true)}
+                    disabled={isTailoring}
+                  >
+                    <Gauge />
+                    Analyze match
+                  </Button>
+                )}
                 {preTailorData && (
                   <Button
                     type="button"
@@ -1537,6 +1554,20 @@ function CreateResumeVersionContent() {
         }}
         destructive
       />
+
+      {application && (
+        <ResumeMatchSheet
+          open={matchOpen}
+          onOpenChange={setMatchOpen}
+          application={application}
+          resumeVersionId={baseVersionId}
+          resumeData={structuredResume ?? undefined}
+          onTailor={() => {
+            setMatchOpen(false)
+            handleTailor()
+          }}
+        />
+      )}
     </div>
   )
 }
