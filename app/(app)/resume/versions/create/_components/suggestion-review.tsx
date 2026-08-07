@@ -5,6 +5,11 @@ import { Check, Sparkles, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { TailorSuggestion } from "./tailor-suggestions"
 
+// Actions overlay: top-right, revealed on hover; always shown on touch (no
+// hover) and keyboard focus so they stay reachable everywhere.
+const HOVER_ACTIONS =
+  "bg-card/90 absolute top-1 right-1 z-10 rounded-md border opacity-0 shadow-sm backdrop-blur-sm transition-opacity group-hover/sg:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+
 // Small check / ✕ accept-reject controls, GitHub-suggestion style.
 function Actions({
   onKeep,
@@ -75,33 +80,31 @@ function SuggestionItem({
   onKeep: () => void
   onDiscard: () => void
 }) {
-  // Summary rewrite: old (−) stacked over new (+), actions in a footer.
+  // Summary rewrite / reworded bullet: old (−) stacked over new (+). Actions
+  // reveal in the top-right on hover (always shown on touch / keyboard focus),
+  // so no footer row is wasted.
   if (suggestion.kind === "replace") {
     return (
-      <div className="bg-card space-y-1.5 rounded-md border p-2">
+      <div className="group/sg bg-card relative space-y-1.5 rounded-md border p-2">
+        <Actions onKeep={onKeep} onDiscard={onDiscard} className={HOVER_ACTIONS} />
         <DiffLine sign="−" tone="remove" strike>
           {suggestion.before}
         </DiffLine>
         <DiffLine sign="+" tone="add">
           {suggestion.after}
         </DiffLine>
-        <div className="flex justify-end pt-0.5">
-          <Actions onKeep={onKeep} onDiscard={onDiscard} />
-        </div>
       </div>
     )
   }
 
-  // Skill add / remove: one diff line with inline actions.
+  // Skill / bullet add or remove: one diff line, actions revealed on hover.
   const isAdd = suggestion.kind === "add"
   return (
-    <div className="flex items-center gap-1">
-      <div className="min-w-0 flex-1">
-        <DiffLine sign={isAdd ? "+" : "−"} tone={isAdd ? "add" : "remove"} strike={!isAdd}>
-          {suggestion.text}
-        </DiffLine>
-      </div>
-      <Actions onKeep={onKeep} onDiscard={onDiscard} />
+    <div className="group/sg relative">
+      <DiffLine sign={isAdd ? "+" : "−"} tone={isAdd ? "add" : "remove"} strike={!isAdd}>
+        {suggestion.text}
+      </DiffLine>
+      <Actions onKeep={onKeep} onDiscard={onDiscard} className={HOVER_ACTIONS} />
     </div>
   )
 }
