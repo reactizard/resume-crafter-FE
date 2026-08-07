@@ -90,6 +90,35 @@ const STEPS = [
 
 const SUMMARY_KEY_SET = new Set(["summary", "overview", "objective", "profile", "about"])
 
+// Bullet lists (experience/project highlights) are edited one point per line
+// with a leading "- " marker so points are easy to tell apart. The marker is
+// display-only — stored values stay clean. A point boundary is a newline or a
+// leading hyphen, so both the user and the backend read them the same way.
+const BULLET_MARKER_RE = /^\s*[-–—•*]\s?/
+
+function formatBulletsForDisplay(items: JsonValue[]): string {
+  return items
+    .map((item) => {
+      const text = item == null ? "" : String(item)
+      return text.trim() === "" ? "" : `- ${text}`
+    })
+    .join("\n")
+}
+
+// Raw parse (keeps blank lines) — used while typing so new lines and the cursor
+// behave; markers are stripped so stored points never accumulate hyphens.
+function parseBulletsRaw(text: string): string[] {
+  return text.split("\n").map((line) => line.replace(BULLET_MARKER_RE, ""))
+}
+
+// Clean parse (trim + drop blanks) — used on blur to normalize stored points.
+function parseBulletsClean(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.replace(BULLET_MARKER_RE, "").trim())
+    .filter(Boolean)
+}
+
 function toTitleCase(value: string) {
   return value
     .replace(/([a-z])([A-Z])/g, "$1 $2")
@@ -768,9 +797,9 @@ function CreateResumeVersionContent() {
                 onDiscard={discardSuggestion}
               />
               <EnhanceableTextarea
-                value={textValue}
-                onChange={handleArrayTextChange}
-                onBlur={handleArrayTextBlur}
+                value={formatBulletsForDisplay(value)}
+                onChange={(next) => updateField(path, parseBulletsRaw(next))}
+                onBlur={(next) => updateField(path, parseBulletsClean(next))}
                 kind="highlights"
                 context={{ entry: parentEntry }}
                 rows={rows}
