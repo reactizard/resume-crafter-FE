@@ -516,11 +516,11 @@ function CreateResumeVersionContent() {
       )
       setSuggestions(built)
       if (built.length === 0) {
-        toast("No changes suggested for the summary or skills.")
+        toast("No changes suggested.")
       } else {
         if (tailorCompany) setChangeSummary(`Tailored for ${tailorCompany}`)
         toast.success(
-          `${built.length} suggestion${built.length === 1 ? "" : "s"} — review them in Basics (summary) and Skills.`
+          `${built.length} suggestion${built.length === 1 ? "" : "s"} — review the highlighted changes across the sections.`
         )
       }
     } catch (error) {
@@ -543,8 +543,10 @@ function CreateResumeVersionContent() {
 
   const discardAllSuggestions = () => setSuggestions([])
 
-  const suggestionsForSection = (sectionId: string) =>
-    suggestions.filter((s) => s.sectionId === sectionId)
+  const suggestionsForPath = (path: (string | number)[]) => {
+    const key = JSON.stringify(path)
+    return suggestions.filter((s) => JSON.stringify(s.path) === key)
+  }
 
   const changeGroups = useMemo(
     () => (sourceData && structuredResume ? groupChanges(diffResumeData(sourceData, structuredResume)) : []),
@@ -760,6 +762,11 @@ function CreateResumeVersionContent() {
           return (
             <div className="space-y-2" key={path.join(".")}>
               {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
+              <SuggestionGroup
+                suggestions={suggestionsForPath(path)}
+                onKeep={keepSuggestion}
+                onDiscard={discardSuggestion}
+              />
               <EnhanceableTextarea
                 value={textValue}
                 onChange={handleArrayTextChange}
@@ -775,13 +782,11 @@ function CreateResumeVersionContent() {
         return (
           <div className="space-y-2" key={path.join(".")}>
             {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
-            {typeof lastKey === "string" && (
-              <SuggestionGroup
-                suggestions={suggestionsForSection(lastKey)}
-                onKeep={keepSuggestion}
-                onDiscard={discardSuggestion}
-              />
-            )}
+            <SuggestionGroup
+              suggestions={suggestionsForPath(path)}
+              onKeep={keepSuggestion}
+              onDiscard={discardSuggestion}
+            />
             <Textarea
               value={textValue}
               rows={rows}
@@ -880,13 +885,11 @@ function CreateResumeVersionContent() {
       return (
         <div className="space-y-2" key={path.join(".")}>
           <Label>{toTitleCase(label)}</Label>
-          {typeof lastKey === "string" && (
-            <SuggestionGroup
-              suggestions={suggestionsForSection(lastKey)}
-              onKeep={keepSuggestion}
-              onDiscard={discardSuggestion}
-            />
-          )}
+          <SuggestionGroup
+            suggestions={suggestionsForPath(path)}
+            onKeep={keepSuggestion}
+            onDiscard={discardSuggestion}
+          />
           <EnhanceableTextarea
             value={primitiveValue}
             onChange={(next) => updateField(path, next)}
@@ -1301,8 +1304,8 @@ function CreateResumeVersionContent() {
                     {suggestions.length > 0
                       ? `${suggestions.length} suggestion${
                           suggestions.length === 1 ? "" : "s"
-                        } pending — keep or discard each in Basics (summary) and Skills.`
-                      : "Suggest changes for your summary and skills. Keep or discard each inline, then save as a new version."}
+                        } pending — keep or discard each in the highlighted sections.`
+                      : "Suggest changes across your summary, skills, experience, and projects. Keep or discard each inline, then save as a new version."}
                   </p>
                 </div>
               </div>
@@ -1401,9 +1404,12 @@ function CreateResumeVersionContent() {
                   // Summary suggestions surface inside the Basics section.
                   const pending =
                     section.kind === "basics"
-                      ? suggestions.filter((s) => SUMMARY_KEY_SET.has(s.sectionId.toLowerCase()))
-                          .length
-                      : suggestionsForSection(section.id).length
+                      ? suggestions.filter(
+                          (s) =>
+                            typeof s.path[0] === "string" &&
+                            SUMMARY_KEY_SET.has((s.path[0] as string).toLowerCase())
+                        ).length
+                      : suggestions.filter((s) => s.path[0] === section.id).length
                   return (
                     <button
                       key={section.id}
