@@ -54,6 +54,12 @@ import { PdfSnapshot } from "./_components/pdf-snapshot"
 import { DiffList } from "../[resumeId]/_components/diff-list"
 import { diffResumeData, groupChanges } from "../[resumeId]/_components/resume-diff"
 import { Stepper } from "./_components/stepper"
+import { SuggestionGroup } from "./_components/suggestion-review"
+import {
+  applyTailorSuggestion,
+  buildTailorSuggestions,
+  type TailorSuggestion,
+} from "./_components/tailor-suggestions"
 import { VersionPicker } from "./_components/version-picker"
 import { TemplatePicker } from "./_components/template-picker"
 import {
@@ -410,11 +416,13 @@ function CreateResumeVersionContent() {
   const [isSaving, setIsSaving] = useState(false)
   const [isSummarizing, setIsSummarizing] = useState(false)
   // Tailoring context: when arriving from a job application, we can AI-tailor
-  // the resume to that role and analyze the match. `preTailorData` backs the Undo.
+  // the resume to that role and analyze the match. Tailoring produces inline
+  // per-change suggestions the user keeps or discards, rather than replacing
+  // the resume outright.
   const [application, setApplication] = useState<JobApplication | null>(null)
   const [matchOpen, setMatchOpen] = useState(false)
   const [isTailoring, setIsTailoring] = useState(false)
-  const [preTailorData, setPreTailorData] = useState<JsonObject | null>(null)
+  const [suggestions, setSuggestions] = useState<TailorSuggestion[]>([])
   const tailorCompany = application?.companyName ?? null
   // Confirm before overwriting an existing version in place (destructive).
   const [confirmUpdateOpen, setConfirmUpdateOpen] = useState(false)
@@ -500,10 +508,21 @@ function CreateResumeVersionContent() {
     setIsTailoring(true)
     try {
       const revised = await jobApplicationService.tailorResume(jobApplicationId, baseVersionId)
-      setPreTailorData(structuredResume)
-      setStructuredResume(revised as JsonObject)
-      if (tailorCompany) setChangeSummary(`Tailored for ${tailorCompany}`)
-      toast.success("Resume tailored — review the changes below.")
+      // Don't overwrite the resume — surface the AI's changes as inline
+      // suggestions the user keeps or discards per change.
+      const built = buildTailorSuggestions(
+        structuredResume as Record<string, unknown>,
+        revised as Record<string, unknown>
+      )
+      setSuggestions(built)
+      if (built.length === 0) {
+        toast("No changes suggested for the summary or skills.")
+      } else {
+        if (tailorCompany) setChangeSummary(`Tailored for ${tailorCompany}`)
+        toast.success(
+          `${built.length} suggestion${built.length === 1 ? "" : "s"} — review them in Basics (summary) and Skills.`
+        )
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to tailor resume.")
     } finally {
@@ -511,12 +530,21 @@ function CreateResumeVersionContent() {
     }
   }
 
-  const handleUndoTailor = () => {
-    if (!preTailorData) return
-    setStructuredResume(preTailorData)
-    setPreTailorData(null)
-    toast.success("Reverted to the pre-tailor resume.")
+  const keepSuggestion = (suggestion: TailorSuggestion) => {
+    setStructuredResume((prev) =>
+      prev ? (applyTailorSuggestion(prev as Record<string, unknown>, suggestion) as JsonObject) : prev
+    )
+    setSuggestions((list) => list.filter((s) => s.id !== suggestion.id))
   }
+
+  const discardSuggestion = (suggestion: TailorSuggestion) => {
+    setSuggestions((list) => list.filter((s) => s.id !== suggestion.id))
+  }
+
+  const discardAllSuggestions = () => setSuggestions([])
+
+  const suggestionsForSection = (sectionId: string) =>
+    suggestions.filter((s) => s.sectionId === sectionId)
 
   const changeGroups = useMemo(
     () => (sourceData && structuredResume ? groupChanges(diffResumeData(sourceData, structuredResume)) : []),
@@ -532,17 +560,17 @@ function CreateResumeVersionContent() {
   const latestVersionId = sortedVersions[0]?.id
 
   const switchBase = (nextId: string) => {
-    // Drop any tailor-undo state; the loader effect resets the form to the
-    // newly selected version.
-    setPreTailorData(null)
+    // Drop pending suggestions; the loader effect resets the form to the newly
+    // selected version.
+    setSuggestions([])
     setIsSwitchingBase(true)
     setBaseVersionId(nextId)
   }
 
   const handleBaseVersionChange = (nextId: string) => {
     if (!nextId || nextId === baseVersionId) return
-    // Confirm before throwing away in-progress edits.
-    if (changeGroups.length > 0) {
+    // Confirm before throwing away in-progress edits or pending suggestions.
+    if (changeGroups.length > 0 || suggestions.length > 0) {
       setPendingBaseVersionId(nextId)
     } else {
       switchBase(nextId)
@@ -747,6 +775,13 @@ function CreateResumeVersionContent() {
         return (
           <div className="space-y-2" key={path.join(".")}>
             {!hideOwnLabel && <Label>{toTitleCase(label)}</Label>}
+            {typeof lastKey === "string" && (
+              <SuggestionGroup
+                suggestions={suggestionsForSection(lastKey)}
+                onKeep={keepSuggestion}
+                onDiscard={discardSuggestion}
+              />
+            )}
             <Textarea
               value={textValue}
               rows={rows}
@@ -845,6 +880,13 @@ function CreateResumeVersionContent() {
       return (
         <div className="space-y-2" key={path.join(".")}>
           <Label>{toTitleCase(label)}</Label>
+          {typeof lastKey === "string" && (
+            <SuggestionGroup
+              suggestions={suggestionsForSection(lastKey)}
+              onKeep={keepSuggestion}
+              onDiscard={discardSuggestion}
+            />
+          )}
           <EnhanceableTextarea
             value={primitiveValue}
             onChange={(next) => updateField(path, next)}
@@ -1256,8 +1298,11 @@ function CreateResumeVersionContent() {
                 <div className="space-y-0.5">
                   <p className="text-sm font-medium">Tailor for {tailorCompany}</p>
                   <p className="text-muted-foreground text-xs">
-                    Rewrite this resume to emphasize what matches the role. Review the changes on
-                    the Template step, then save as a new version.
+                    {suggestions.length > 0
+                      ? `${suggestions.length} suggestion${
+                          suggestions.length === 1 ? "" : "s"
+                        } pending — keep or discard each in Basics (summary) and Skills.`
+                      : "Suggest changes for your summary and skills. Keep or discard each inline, then save as a new version."}
                   </p>
                 </div>
               </div>
@@ -1274,21 +1319,21 @@ function CreateResumeVersionContent() {
                     Analyze match
                   </Button>
                 )}
-                {preTailorData && (
+                {suggestions.length > 0 && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={handleUndoTailor}
+                    onClick={discardAllSuggestions}
                     disabled={isTailoring}
                   >
                     <Undo2 />
-                    Undo
+                    Discard all
                   </Button>
                 )}
                 <Button type="button" size="sm" onClick={handleTailor} disabled={isTailoring}>
                   {isTailoring ? <Loader2 className="animate-spin" /> : <Wand2 />}
-                  {preTailorData ? "Re-tailor" : "Tailor for this role"}
+                  {suggestions.length > 0 ? "Re-tailor" : "Tailor for this role"}
                 </Button>
               </div>
             </div>
@@ -1353,6 +1398,12 @@ function CreateResumeVersionContent() {
                 {editSections.map((section) => {
                   const Icon = getSectionIcon(section.id)
                   const isActive = section.id === activeSection?.id
+                  // Summary suggestions surface inside the Basics section.
+                  const pending =
+                    section.kind === "basics"
+                      ? suggestions.filter((s) => SUMMARY_KEY_SET.has(s.sectionId.toLowerCase()))
+                          .length
+                      : suggestionsForSection(section.id).length
                   return (
                     <button
                       key={section.id}
@@ -1367,6 +1418,11 @@ function CreateResumeVersionContent() {
                     >
                       <Icon className="size-4 shrink-0" />
                       <span className="truncate">{section.label}</span>
+                      {pending > 0 && (
+                        <span className="bg-primary/15 text-primary ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-semibold">
+                          {pending}
+                        </span>
+                      )}
                     </button>
                   )
                 })}
