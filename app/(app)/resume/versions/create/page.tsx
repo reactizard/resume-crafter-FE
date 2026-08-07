@@ -55,6 +55,7 @@ import { DiffList } from "../[resumeId]/_components/diff-list"
 import { diffResumeData, groupChanges } from "../[resumeId]/_components/resume-diff"
 import { Stepper } from "./_components/stepper"
 import { SuggestionGroup } from "./_components/suggestion-review"
+import { TagInput } from "./_components/tag-input"
 import {
   applyTailorSuggestion,
   buildTailorSuggestions,
@@ -89,6 +90,8 @@ const STEPS = [
 ]
 
 const SUMMARY_KEY_SET = new Set(["summary", "overview", "objective", "profile", "about"])
+// Skills render as a tag/chip editor rather than a line-per-item textarea.
+const SKILL_KEY_SET = new Set(["skills", "skill"])
 
 // Bullet lists (experience/project highlights) are edited one point per line
 // with a leading "- " marker so points are easy to tell apart. The marker is
@@ -816,12 +819,21 @@ function CreateResumeVersionContent() {
               onKeep={keepSuggestion}
               onDiscard={discardSuggestion}
             />
-            <Textarea
-              value={textValue}
-              rows={rows}
-              onChange={(event) => handleArrayTextChange(event.target.value)}
-              onBlur={(event) => handleArrayTextBlur(event.target.value)}
-            />
+            {typeof lastKey === "string" && SKILL_KEY_SET.has(lastKey.toLowerCase()) ? (
+              <TagInput
+                value={(value as JsonPrimitive[])
+                  .map((item) => (item == null ? "" : String(item)))
+                  .filter((item) => item.trim().length > 0)}
+                onChange={(next) => updateField(path, next)}
+              />
+            ) : (
+              <Textarea
+                value={textValue}
+                rows={rows}
+                onChange={(event) => handleArrayTextChange(event.target.value)}
+                onBlur={(event) => handleArrayTextBlur(event.target.value)}
+              />
+            )}
           </div>
         )
       }
