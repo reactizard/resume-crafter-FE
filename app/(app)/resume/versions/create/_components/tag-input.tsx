@@ -22,8 +22,34 @@ export function TagInput({
 }) {
   const [draft, setDraft] = useState("")
   const [overIndex, setOverIndex] = useState<number | null>(null)
+  const [editIndex, setEditIndex] = useState<number | null>(null)
+  const [editDraft, setEditDraft] = useState("")
   const dragIndex = useRef<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const startEdit = (index: number) => {
+    setEditIndex(index)
+    setEditDraft(value[index])
+  }
+
+  const cancelEdit = () => {
+    setEditIndex(null)
+    setEditDraft("")
+  }
+
+  const commitEdit = () => {
+    if (editIndex === null) return
+    const text = editDraft.trim()
+    const next =
+      text === ""
+        ? value.filter((_, i) => i !== editIndex) // cleared → remove
+        : value
+            .map((tag, i) => (i === editIndex ? text : tag))
+            // drop any other entry that now duplicates the edited one
+            .filter((tag, i) => i === editIndex || tag.toLowerCase() !== text.toLowerCase())
+    onChange(next)
+    cancelEdit()
+  }
 
   const reorder = (from: number, to: number) => {
     if (from === to) return
@@ -82,45 +108,71 @@ export function TagInput({
         disabled && "pointer-events-none opacity-50"
       )}
     >
-      {value.map((tag, index) => (
-        <span
-          key={`${tag}-${index}`}
-          draggable={!disabled}
-          onDragStart={(event) => {
-            dragIndex.current = index
-            event.dataTransfer.effectAllowed = "move"
-          }}
-          onDragOver={(event) => {
-            event.preventDefault()
-            if (overIndex !== index) setOverIndex(index)
-          }}
-          onDrop={(event) => {
-            event.preventDefault()
-            if (dragIndex.current !== null) reorder(dragIndex.current, index)
-            endDrag()
-          }}
-          onDragEnd={endDrag}
-          className={cn(
-            "bg-muted text-foreground inline-flex cursor-grab items-center gap-0.5 rounded-md py-0.5 pr-1 pl-1 text-sm active:cursor-grabbing",
-            dragIndex.current === index && "opacity-50",
-            overIndex === index && dragIndex.current !== index && "ring-primary/50 ring-2"
-          )}
-        >
-          <GripVertical className="text-muted-foreground/60 size-3 shrink-0" />
-          {tag}
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation()
-              removeAt(index)
+      {value.map((tag, index) =>
+        editIndex === index ? (
+          <input
+            key={`edit-${index}`}
+            autoFocus
+            value={editDraft}
+            onChange={(event) => setEditDraft(event.target.value)}
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault()
+                commitEdit()
+              } else if (event.key === "Escape") {
+                event.preventDefault()
+                cancelEdit()
+              }
             }}
-            aria-label={`Remove ${tag}`}
-            className="text-muted-foreground hover:text-foreground ml-0.5 inline-flex size-4 items-center justify-center rounded-sm"
+            onBlur={commitEdit}
+            style={{ width: `${Math.max(editDraft.length, 3) + 2}ch` }}
+            className="border-ring bg-background text-foreground focus-visible:ring-ring/50 rounded-md border px-2 py-0.5 text-sm outline-none focus-visible:ring-2"
+          />
+        ) : (
+          <span
+            key={`${tag}-${index}`}
+            draggable={!disabled}
+            onDragStart={(event) => {
+              dragIndex.current = index
+              event.dataTransfer.effectAllowed = "move"
+            }}
+            onDragOver={(event) => {
+              event.preventDefault()
+              if (overIndex !== index) setOverIndex(index)
+            }}
+            onDrop={(event) => {
+              event.preventDefault()
+              if (dragIndex.current !== null) reorder(dragIndex.current, index)
+              endDrag()
+            }}
+            onDragEnd={endDrag}
+            onDoubleClick={() => {
+              if (!disabled) startEdit(index)
+            }}
+            title="Double-click to edit"
+            className={cn(
+              "bg-muted text-foreground inline-flex cursor-grab items-center gap-0.5 rounded-md py-0.5 pr-1 pl-1 text-sm active:cursor-grabbing",
+              dragIndex.current === index && "opacity-50",
+              overIndex === index && dragIndex.current !== index && "ring-primary/50 ring-2"
+            )}
           >
-            <X className="size-3" />
-          </button>
-        </span>
-      ))}
+            <GripVertical className="text-muted-foreground/60 size-3 shrink-0" />
+            {tag}
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation()
+                removeAt(index)
+              }}
+              aria-label={`Remove ${tag}`}
+              className="text-muted-foreground hover:text-foreground ml-0.5 inline-flex size-4 items-center justify-center rounded-sm"
+            >
+              <X className="size-3" />
+            </button>
+          </span>
+        )
+      )}
       <input
         ref={inputRef}
         value={draft}

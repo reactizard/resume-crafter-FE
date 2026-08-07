@@ -820,12 +820,18 @@ function CreateResumeVersionContent() {
               onDiscard={discardSuggestion}
             />
             {typeof lastKey === "string" && SKILL_KEY_SET.has(lastKey.toLowerCase()) ? (
-              <TagInput
-                value={(value as JsonPrimitive[])
-                  .map((item) => (item == null ? "" : String(item)))
-                  .filter((item) => item.trim().length > 0)}
-                onChange={(next) => updateField(path, next)}
-              />
+              <div className="space-y-1.5">
+                <TagInput
+                  value={(value as JsonPrimitive[])
+                    .map((item) => (item == null ? "" : String(item)))
+                    .filter((item) => item.trim().length > 0)}
+                  onChange={(next) => updateField(path, next)}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Press <kbd className="bg-muted rounded px-1 font-mono text-[10px]">Enter</kbd> or
+                  comma to add · double-click a skill to edit · drag to reorder
+                </p>
+              </div>
             ) : (
               <Textarea
                 value={textValue}
