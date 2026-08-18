@@ -16,6 +16,7 @@ import {
   type LocationType,
 } from "@/services/job-application.service"
 import {
+  DIFFICULTY_META,
   interviewService,
   type InterviewSet,
   type InterviewSetApplicationRef,
@@ -149,31 +150,65 @@ export default function InterviewPrepPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {groups.map((group) => {
             const location = locationLabel(group.app?.location, group.app?.locationType)
-            const setCount = group.sets.length
+            const header = (
+              <div className="min-w-0 space-y-1">
+                <p className="truncate font-medium">{group.app?.jobTitle ?? "Role"}</p>
+                <p className="text-muted-foreground truncate text-sm">
+                  {group.app?.companyName ?? ""}
+                </p>
+                {location && (
+                  <p className="text-muted-foreground/80 flex items-center gap-1 truncate text-xs">
+                    <MapPin className="size-3 shrink-0" />
+                    {location}
+                  </p>
+                )}
+              </div>
+            )
+
+            // One set → the whole card opens its questions. Multiple → list each
+            // set so every one is reachable. Either way, a click shows questions.
+            if (group.sets.length === 1) {
+              const set = group.sets[0]
+              return (
+                <Link key={group.jobApplicationId} href={`/interview-sets/${set.id}`}>
+                  <Card className="hover:border-primary/30 h-full transition-colors hover:shadow-md">
+                    <CardContent className="flex h-full items-start justify-between gap-3">
+                      {header}
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="text-primary flex items-center gap-1 text-xs font-medium">
+                          <MessagesSquare className="size-3 shrink-0" />
+                          {set.questions.length} question{set.questions.length === 1 ? "" : "s"}
+                        </span>
+                        <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              )
+            }
+
             return (
-              <Link key={group.jobApplicationId} href={`/applications/${group.jobApplicationId}`}>
-                <Card className="hover:border-primary/30 h-full transition-colors hover:shadow-md">
-                  <CardContent className="flex h-full items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <p className="truncate font-medium">{group.app?.jobTitle ?? "Role"}</p>
-                      <p className="text-muted-foreground truncate text-sm">
-                        {group.app?.companyName ?? ""}
-                      </p>
-                      {location && (
-                        <p className="text-muted-foreground/80 flex items-center gap-1 truncate text-xs">
-                          <MapPin className="size-3 shrink-0" />
-                          {location}
-                        </p>
-                      )}
-                      <p className="text-primary flex items-center gap-1 pt-1 text-xs font-medium">
-                        <MessagesSquare className="size-3 shrink-0" />
-                        {setCount} question set{setCount === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <ChevronRight className="text-muted-foreground size-4 shrink-0" />
-                  </CardContent>
-                </Card>
-              </Link>
+              <Card key={group.jobApplicationId} className="h-full">
+                <CardContent className="flex h-full flex-col gap-3">
+                  {header}
+                  <div className="space-y-1.5">
+                    {group.sets.map((set) => (
+                      <Link
+                        key={set.id}
+                        href={`/interview-sets/${set.id}`}
+                        className="hover:border-primary/40 flex items-center justify-between gap-2 rounded-md border p-2 transition-colors"
+                      >
+                        <span className="flex items-center gap-1.5 truncate text-sm">
+                          <MessagesSquare className="text-muted-foreground size-3.5 shrink-0" />
+                          {DIFFICULTY_META[set.difficulty].label} · {set.questions.length} question
+                          {set.questions.length === 1 ? "" : "s"}
+                        </span>
+                        <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                      </Link>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
             )
           })}
         </div>
