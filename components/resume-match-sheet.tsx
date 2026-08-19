@@ -30,13 +30,15 @@ const BREAKDOWN_LABELS: { key: keyof ResumeMatchResult["breakdown"]; label: stri
 // offers to tailor it. Result is ephemeral — re-computed each time the sheet
 // opens. By default it scores the application's attached version; pass
 // `resumeData` to score live, unsaved editor content instead, or
-// `resumeVersionId` to score a specific version.
+// `resumeVersionId` to score a specific version. Pass `initialResult` to show
+// an already-computed analysis instead of running a fresh one on open.
 export function ResumeMatchSheet({
   open,
   onOpenChange,
   application,
   resumeVersionId,
   resumeData,
+  initialResult,
   onTailor,
 }: {
   open: boolean
@@ -44,9 +46,10 @@ export function ResumeMatchSheet({
   application: JobApplication | null
   resumeVersionId?: string | null
   resumeData?: Record<string, unknown> | null
+  initialResult?: ResumeMatchResult | null
   onTailor: () => void
 }) {
-  const [result, setResult] = useState<ResumeMatchResult | null>(null)
+  const [result, setResult] = useState<ResumeMatchResult | null>(initialResult ?? null)
   const [isPending, setIsPending] = useState(false)
 
   const analyze = useCallback(async () => {
@@ -66,13 +69,17 @@ export function ResumeMatchSheet({
     }
   }, [application, resumeVersionId, resumeData])
 
-  // Run a fresh analysis whenever the sheet opens for an application.
+  // Show a supplied result if the caller already analyzed; otherwise run a fresh
+  // analysis whenever the sheet opens for an application.
   useEffect(() => {
-    if (open && application) {
-      setResult(null)
-      analyze()
+    if (!open || !application) return
+    if (initialResult) {
+      setResult(initialResult)
+      return
     }
-  }, [open, application, analyze])
+    setResult(null)
+    analyze()
+  }, [open, application, analyze, initialResult])
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

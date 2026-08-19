@@ -255,6 +255,21 @@ export const jobApplicationService = {
     await api(`job-applications/${id}`, { method: "DELETE" })
   },
 
+  // Reads a previously stored analysis without triggering a new one — returns
+  // null when nothing is stored yet. Lets a page show an existing score on load
+  // without spending an AI call.
+  getStoredResumeMatch: async (
+    appId: string,
+    resumeVersionId?: string | null
+  ): Promise<ResumeMatchResult | null> => {
+    const query = resumeVersionId ? `?resumeVersionId=${resumeVersionId}` : ""
+    const response = await api<Envelope<ResumeMatchResult | null>>(
+      `job-applications/${appId}/resume-match${query}`,
+      { method: "GET" }
+    )
+    return response.data ?? null
+  },
+
   // Ephemeral resume-vs-JD match analysis (score + gaps). Defaults to the
   // version attached to the application when resumeVersionId is omitted. Pass
   // `resumeData` to score live, unsaved editor content instead of a stored

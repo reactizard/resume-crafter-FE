@@ -3,17 +3,23 @@
 import { formatDistanceToNow, parseISO } from "date-fns"
 import {
   ArrowLeft,
+  Building2,
+  CalendarDays,
+  ChevronDown,
   Download,
   ExternalLink,
   FileStack,
   FileText,
   Gauge,
+  Globe,
   Loader2,
   MapPin,
   MessagesSquare,
   Pencil,
   Plus,
+  RefreshCw,
   Sparkles,
+  StickyNote,
   Trash2,
 } from "lucide-react"
 import Link from "next/link"
@@ -21,17 +27,29 @@ import { useParams, useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import { toast } from "sonner"
 
+import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatDate } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import { coverLetterService, type CoverLetter } from "@/services/cover-letter.service"
 import {
+  APPLICATION_STATUSES,
   jobApplicationService,
   STATUS_META,
+  type ApplicationStatus,
   type JobApplication,
   type LocationType,
+  type ResumeMatchResult,
 } from "@/services/job-application.service"
 import {
   categoryLabel,
@@ -41,8 +59,8 @@ import {
 } from "@/services/interview.service"
 import { GenerateCoverLetterSheet } from "@/components/generate-cover-letter-sheet"
 import { GenerateInterviewSetSheet } from "@/components/generate-interview-set-sheet"
-import { ResumeMatchSheet } from "@/components/resume-match-sheet"
 import { CreateVersionDialog } from "@/components/create-version-dialog"
+import { ResumeMatchSheet } from "@/components/resume-match-sheet"
 import { SelectResumeDialog } from "@/components/select-resume-dialog"
 import { downloadApplicationMaterials } from "@/lib/download-materials"
 import { loadResumeVersionData, type VersionGroup, type VersionMeta } from "@/lib/resume-versions"
@@ -52,6 +70,12 @@ const LOCATION_TYPE_LABELS: Record<string, string> = {
   REMOTE: "Remote",
   HYBRID: "Hybrid",
 }
+
+const BREAKDOWN_LABELS: { key: keyof ResumeMatchResult["breakdown"]; label: string }[] = [
+  { key: "skillsMatch", label: "Skills" },
+  { key: "experienceMatch", label: "Experience" },
+  { key: "keywordMatch", label: "Keywords" },
+]
 
 const TONE_LABELS: Record<string, string> = {
   PROFESSIONAL: "Professional",
@@ -80,26 +104,34 @@ function Chip({ children }: { children: React.ReactNode }) {
   )
 }
 
-function SectionHeader({
+// Each area of the role (resume, match, cover letter, prep) is a self-contained
+// card: title + actions in the card header, content below the divider.
+function SectionCard({
   icon: Icon,
   title,
   action,
+  children,
+  contentClassName,
 }: {
   icon: React.ComponentType<{ className?: string }>
   title: string
   action?: React.ReactNode
+  children: React.ReactNode
+  contentClassName?: string
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-        <Icon className="text-muted-foreground size-5" />
-        {title}
-      </h2>
-      {action}
-    </div>
+    <Card className="overflow-hidden">
+      <div className="bg-muted/20 flex items-center justify-between gap-3 border-b px-4 py-2.5">
+        <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <Icon className="text-muted-foreground size-4" />
+          {title}
+        </h2>
+        {action}
+      </div>
+      <CardContent className={cn("p-4", contentClassName)}>{children}</CardContent>
+    </Card>
   )
 }
-
 
 export default function ApplicationDetailPage() {
   const params = useParams<{ id: string }>()
@@ -118,8 +150,13 @@ export default function ApplicationDetailPage() {
   const [coverSheetOpen, setCoverSheetOpen] = useState(false)
   const [resumeDialogOpen, setResumeDialogOpen] = useState(false)
   const [createVersionOpen, setCreateVersionOpen] = useState(false)
-  const [matchSheetOpen, setMatchSheetOpen] = useState(false)
   const [downloadingAll, setDownloadingAll] = useState(false)
+  // Match analysis is ephemeral — computed on demand and shown inline.
+  const [matchResult, setMatchResult] = useState<ResumeMatchResult | null>(null)
+  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const [matchSheetOpen, setMatchSheetOpen] = useState(false)
+  const [jdExpanded, setJdExpanded] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<InterviewSet | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -144,6 +181,17 @@ export default function ApplicationDetailPage() {
       setInterviewSets(sets)
       setVersionGroups(resumeData.groups)
       setVersionMap(resumeData.versionMap)
+
+      // Show a previously stored match straight away. This is a read — it never
+      // triggers a new analysis, so opening the page costs no AI call.
+      if (application.resumeVersionId) {
+        jobApplicationService
+          .getStoredResumeMatch(appId, application.resumeVersionId)
+          .then(setMatchResult)
+          .catch(() => {
+            /* non-critical — the card just offers to analyze */
+          })
+      }
     } catch {
       setNotFound(true)
     } finally {
@@ -167,6 +215,34 @@ export default function ApplicationDetailPage() {
       toast.error(err instanceof Error ? err.message : "Failed to delete.")
     } finally {
       setIsDeleting(false)
+    }
+  }
+
+  const handleAnalyze = async () => {
+    if (!app?.resumeVersionId) return
+    setIsAnalyzing(true)
+    try {
+      setMatchResult(await jobApplicationService.analyzeResumeMatch(app.id, app.resumeVersionId))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not analyze the match.")
+    } finally {
+      setIsAnalyzing(false)
+    }
+  }
+
+  const handleStatusChange = async (status: ApplicationStatus) => {
+    if (!app || status === app.status) return
+    const previous = app.status
+    setApp({ ...app, status }) // optimistic — revert if the save fails
+    setIsUpdatingStatus(true)
+    try {
+      await jobApplicationService.updateJobApplication(app.id, { status })
+      toast.success(`Moved to ${STATUS_META[status].label}`)
+    } catch (err) {
+      setApp((current) => (current ? { ...current, status: previous } : current))
+      toast.error(err instanceof Error ? err.message : "Failed to update status.")
+    } finally {
+      setIsUpdatingStatus(false)
     }
   }
 
@@ -212,6 +288,15 @@ export default function ApplicationDetailPage() {
   const hasResumeMaterial = Boolean(app.resumeVersionId && app.resumeVersion?.resumeData)
   const hasCoverMaterial = coverLetters.some((c) => c.content?.trim())
   const canDownloadAll = hasResumeMaterial || hasCoverMaterial
+  const hasJobDescription = Boolean(app.jobDescription?.trim())
+  const hasNotes = Boolean(app.notes?.trim())
+
+  const goToTailor = () => {
+    if (!attachedResumeId || !app.resumeVersionId) return
+    router.push(
+      `/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}&jobApplicationId=${app.id}`
+    )
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -224,17 +309,39 @@ export default function ApplicationDetailPage() {
           </Link>
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">{app.jobTitle}</h1>
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-                  STATUS_META[app.status].badge
-                )}
-              >
-                {STATUS_META[app.status].label}
-              </span>
+              {/* Status is editable here so the role can be moved along without
+                  going back to the tracker. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={isUpdatingStatus}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-50",
+                      STATUS_META[app.status].badge
+                    )}
+                  >
+                    {isUpdatingStatus && <Loader2 className="size-3 animate-spin" />}
+                    {STATUS_META[app.status].label}
+                    <ChevronDown className="size-3" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup
+                    value={app.status}
+                    onValueChange={(value) => handleStatusChange(value as ApplicationStatus)}
+                  >
+                    {APPLICATION_STATUSES.map((status) => (
+                      <DropdownMenuRadioItem key={status.value} value={status.value}>
+                        {status.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
             <p className="text-muted-foreground">{app.companyName}</p>
           </div>
@@ -250,213 +357,349 @@ export default function ApplicationDetailPage() {
             </Button>
           )}
         </div>
-        {location && (
-          <p className="text-muted-foreground flex items-center gap-1 text-sm">
-            <MapPin className="size-4 shrink-0" />
-            {location}
-          </p>
-        )}
-        {app.sourceUrl && (
-          <a
-            href={app.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary inline-flex items-center gap-1 text-sm hover:underline"
-          >
-            <ExternalLink className="size-4 shrink-0" />
-            View original posting
-          </a>
-        )}
       </div>
 
-      {/* Resume */}
-      <section className="space-y-3">
-        <SectionHeader
-          icon={FileStack}
-          title="Resume"
-          action={
-            app.resumeVersionId ? (
-              <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
-                <Pencil />
-                Change
-              </Button>
-            ) : undefined
-          }
-        />
-        {app.resumeVersionId ? (
-          <Link
-            href={
-              attachedResumeId
-                ? `/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}`
-                : "#"
-            }
-            className="hover:border-primary/40 flex items-center justify-between gap-3 rounded-lg border p-3 transition-colors"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <FileText className="text-muted-foreground size-4 shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate font-medium">{attachedMeta?.resumeTitle ?? "Resume"}</p>
-                <p className="text-muted-foreground truncate text-xs">
-                  {app.resumeVersion
-                    ? `v${app.resumeVersion.versionNumber}`
-                    : attachedMeta
-                      ? `v${attachedMeta.versionNumber}`
-                      : ""}
-                  {app.resumeVersion?.changeSummary ? ` · ${app.resumeVersion.changeSummary}` : ""}
-                </p>
-              </div>
-            </div>
-            <ExternalLink className="text-muted-foreground size-4 shrink-0" />
-          </Link>
-        ) : (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
-              <p className="text-muted-foreground text-sm">No resume attached to this role yet.</p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
-                  <FileStack />
-                  Select resume
-                </Button>
-                <Button size="sm" onClick={() => setCreateVersionOpen(true)}>
-                  <Plus />
-                  Create resume
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </section>
-
-      {/* Resume match — needs an attached version to analyze against the JD */}
-      {app.resumeVersionId && (
-        <section className="space-y-3">
-          <SectionHeader
-            icon={Gauge}
-            title="Resume match"
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        {/* Main column — the materials for this role */}
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* Resume */}
+          <SectionCard
+            icon={FileStack}
+            title="Resume"
             action={
-              app.jobDescription?.trim() ? (
-                <Button size="sm" variant="outline" onClick={() => setMatchSheetOpen(true)}>
-                  <Gauge />
-                  Analyze match
+              app.resumeVersionId ? (
+                <div className="flex items-center gap-1.5">
+                  <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
+                    <Pencil />
+                    Change
+                  </Button>
+                  {attachedResumeId && (
+                    <Button size="sm" variant="ghost" asChild>
+                      <Link
+                        href={`/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}`}
+                      >
+                        Open
+                        <ExternalLink />
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              ) : undefined
+            }
+          >
+            {app.resumeVersionId ? (
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
+                  <FileText className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{attachedMeta?.resumeTitle ?? "Resume"}</p>
+                  <p className="text-muted-foreground truncate text-xs">
+                    {app.resumeVersion
+                      ? `v${app.resumeVersion.versionNumber}`
+                      : attachedMeta
+                        ? `v${attachedMeta.versionNumber}`
+                        : ""}
+                    {app.resumeVersion?.changeSummary
+                      ? ` · ${app.resumeVersion.changeSummary}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-muted-foreground text-sm">No resume attached yet.</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setResumeDialogOpen(true)}>
+                    <FileStack />
+                    Select resume
+                  </Button>
+                  <Button size="sm" onClick={() => setCreateVersionOpen(true)}>
+                    <Plus />
+                    Create resume
+                  </Button>
+                </div>
+              </div>
+            )}
+          </SectionCard>
+
+          {/* Cover Letters */}
+          <SectionCard
+            icon={FileText}
+            title="Cover Letter"
+            action={
+              coverLetters.length === 0 ? (
+                <Button size="sm" variant="outline" onClick={() => setCoverSheetOpen(true)}>
+                  <Sparkles />
+                  Generate
                 </Button>
               ) : undefined
             }
-          />
-          {app.jobDescription?.trim() ? (
-            <Card>
-              <CardContent className="text-muted-foreground py-8 text-center text-sm">
-                Score your resume against this job description, then tailor it for the role.
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="text-muted-foreground py-8 text-center text-sm">
-                Add a job description to this role to analyze how well your resume matches.
-              </CardContent>
-            </Card>
-          )}
-        </section>
-      )}
+            contentClassName={coverLetters.length > 0 ? "p-2" : undefined}
+          >
+            {coverLetters.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No cover letter for this role yet.</p>
+            ) : (
+              <div className="space-y-1">
+                {coverLetters.map((letter) => (
+                  <button
+                    key={letter.id}
+                    type="button"
+                    onClick={() => setCoverSheetOpen(true)}
+                    className="hover:bg-muted/60 flex w-full items-center justify-between gap-3 rounded-md p-2 text-left transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Chip>{TONE_LABELS[letter.tone] ?? letter.tone}</Chip>
+                      <span className="text-muted-foreground text-xs">
+                        Updated {relativeTime(letter.updatedAt)}
+                      </span>
+                    </div>
+                    <ExternalLink className="text-muted-foreground size-4 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </SectionCard>
 
-      {/* Cover Letters */}
-      <section className="space-y-3">
-        <SectionHeader
-          icon={FileText}
-          title="Cover Letter"
-          action={
-            coverLetters.length === 0 ? (
-              <Button size="sm" variant="outline" onClick={() => setCoverSheetOpen(true)}>
-                <Sparkles />
+          {/* Interview Prep */}
+          <SectionCard
+            icon={MessagesSquare}
+            title="Interview Prep"
+            action={
+              <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
+                <Plus />
                 Generate
               </Button>
-            ) : undefined
-          }
-        />
-        {coverLetters.length === 0 ? (
-          <Card>
-            <CardContent className="text-muted-foreground py-8 text-center text-sm">
-              No cover letter for this role yet.
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {coverLetters.map((letter) => (
-              <button
-                key={letter.id}
-                type="button"
-                onClick={() => setCoverSheetOpen(true)}
-                className="hover:border-primary/40 flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <Chip>{TONE_LABELS[letter.tone] ?? letter.tone}</Chip>
-                  <span className="text-muted-foreground text-xs">
-                    Updated {relativeTime(letter.updatedAt)}
-                  </span>
-                </div>
-                <FileText className="text-muted-foreground size-4 shrink-0" />
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Interview Prep */}
-      <section className="space-y-3">
-        <SectionHeader
-          icon={MessagesSquare}
-          title="Interview Prep"
-          action={
-            <Button size="sm" onClick={() => setSheetOpen(true)}>
-              <Plus />
-              Generate interview set
-            </Button>
-          }
-        />
-        {interviewSets.length === 0 ? (
-          <Card>
-            <CardContent className="flex flex-col items-center gap-3 py-8 text-center">
+            }
+            contentClassName={interviewSets.length > 0 ? "p-2" : undefined}
+          >
+            {interviewSets.length === 0 ? (
               <p className="text-muted-foreground text-sm">No interview questions generated yet.</p>
-              <Button size="sm" variant="outline" onClick={() => setSheetOpen(true)}>
-                <Sparkles />
-                Generate interview set
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {interviewSets.map((set) => (
-              <div
-                key={set.id}
-                className="hover:border-primary/40 flex items-center gap-2 rounded-lg border p-3 transition-colors"
-              >
-                <Link href={`/interview-sets/${set.id}`} className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Chip>{DIFFICULTY_META[set.difficulty].label}</Chip>
-                    {set.focusCategories.slice(0, 3).map((c) => (
-                      <Chip key={c}>{categoryLabel(c)}</Chip>
-                    ))}
-                    {set.focusCategories.length > 3 && (
-                      <Chip>+{set.focusCategories.length - 3} more</Chip>
-                    )}
+            ) : (
+              <div className="space-y-1">
+                {interviewSets.map((set) => (
+                  <div
+                    key={set.id}
+                    className="hover:bg-muted/60 flex items-center gap-2 rounded-md p-2 transition-colors"
+                  >
+                    <Link href={`/interview-sets/${set.id}`} className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Chip>{DIFFICULTY_META[set.difficulty].label}</Chip>
+                        {set.focusCategories.slice(0, 3).map((c) => (
+                          <Chip key={c}>{categoryLabel(c)}</Chip>
+                        ))}
+                        {set.focusCategories.length > 3 && (
+                          <Chip>+{set.focusCategories.length - 3} more</Chip>
+                        )}
+                      </div>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {set.questions.length} questions · {relativeTime(set.createdAt)}
+                      </p>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Delete interview set"
+                      className="text-muted-foreground hover:text-destructive shrink-0"
+                      onClick={() => setDeleteTarget(set)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
                   </div>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {set.questions.length} questions · {relativeTime(set.createdAt)}
-                  </p>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Delete interview set"
-                  className="text-muted-foreground hover:text-destructive shrink-0"
-                  onClick={() => setDeleteTarget(set)}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            )}
+          </SectionCard>
+
+          {/* Job description — long-form, so it lives in the wide column */}
+          {hasJobDescription && (
+            <SectionCard
+              icon={FileText}
+              title="Job description"
+              action={
+                <Button size="sm" variant="ghost" onClick={() => setJdExpanded((v) => !v)}>
+                  {jdExpanded ? "Collapse" : "Expand"}
+                  <ChevronDown className={cn("transition-transform", jdExpanded && "rotate-180")} />
+                </Button>
+              }
+            >
+              <p
+                className={cn(
+                  "text-muted-foreground text-sm whitespace-pre-wrap",
+                  !jdExpanded && "line-clamp-6"
+                )}
+              >
+                {app.jobDescription}
+              </p>
+            </SectionCard>
+          )}
+        </div>
+
+        {/* Sidebar — role facts at a glance */}
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-6">
+          <SectionCard
+            icon={Building2}
+            title="Role details"
+            contentClassName="space-y-3 p-4 text-sm"
+          >
+            {location && (
+              <div className="flex items-start gap-2">
+                <MapPin className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0 break-words">{location}</span>
+              </div>
+            )}
+            {app.source && (
+              <div className="flex items-start gap-2">
+                <Globe className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <span className="min-w-0 break-words">{app.source}</span>
+              </div>
+            )}
+            <div className="flex items-start gap-2">
+              <CalendarDays className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+              <span>Added {formatDate(app.createdAt)}</span>
+            </div>
+            {app.sourceUrl && (
+              <a
+                href={app.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary inline-flex items-center gap-1.5 hover:underline"
+              >
+                <ExternalLink className="size-4 shrink-0" />
+                View original posting
+              </a>
+            )}
+          </SectionCard>
+
+          {/* Resume match — compact summary here; full breakdown in the drawer */}
+          {app.resumeVersionId && (
+            <SectionCard
+              icon={Gauge}
+              title="Resume match"
+              action={
+                hasJobDescription && matchResult ? (
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-7"
+                    aria-label="Re-analyze match"
+                    title="Re-analyze"
+                    onClick={handleAnalyze}
+                    disabled={isAnalyzing}
+                  >
+                    {isAnalyzing ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="size-3.5" />
+                    )}
+                  </Button>
+                ) : undefined
+              }
+              contentClassName="space-y-3 p-4"
+            >
+              {!hasJobDescription ? (
+                <p className="text-muted-foreground text-sm">
+                  Add a job description to analyze the match.
+                </p>
+              ) : isAnalyzing && !matchResult ? (
+                <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                  <Loader2 className="size-4 animate-spin" />
+                  Analyzing…
+                </p>
+              ) : matchResult ? (
+                <>
+                  <div className="flex items-center gap-3">
+                    <AnimatedCircularProgressBar
+                      value={matchResult.overallScore}
+                      gaugePrimaryColor="var(--color-primary)"
+                      gaugeSecondaryColor="var(--color-muted)"
+                      className="size-16 shrink-0 text-base"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      {BREAKDOWN_LABELS.map(({ key, label }) => (
+                        <div key={key} className="space-y-0.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-muted-foreground">{label}</span>
+                            <span className="font-medium tabular-nums">
+                              {matchResult.breakdown[key]}
+                            </span>
+                          </div>
+                          <div className="bg-muted h-1 overflow-hidden rounded-full">
+                            <div
+                              className="bg-primary h-full rounded-full transition-all"
+                              style={{ width: `${matchResult.breakdown[key]}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {matchResult.missingKeywords.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-muted-foreground text-xs font-medium">Missing</p>
+                      <div className="flex flex-wrap gap-1">
+                        {matchResult.missingKeywords.slice(0, 5).map((kw) => (
+                          <span
+                            key={kw}
+                            className="inline-flex items-center rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-950 dark:text-red-300"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                        {matchResult.missingKeywords.length > 5 && (
+                          <span className="text-muted-foreground text-[11px]">
+                            +{matchResult.missingKeywords.length - 5}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => setMatchSheetOpen(true)}
+                  >
+                    View details
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={handleAnalyze}
+                  disabled={isAnalyzing}
+                >
+                  <Gauge />
+                  Analyze match
+                </Button>
+              )}
+            </SectionCard>
+          )}
+
+          {hasNotes && (
+            <SectionCard icon={StickyNote} title="Notes">
+              <p className="text-sm whitespace-pre-wrap">{app.notes}</p>
+            </SectionCard>
+          )}
+        </aside>
+      </div>
+
+      {/* Full breakdown for the compact match card — reuses the result already
+          computed here, so opening it doesn't re-run the analysis. */}
+      <ResumeMatchSheet
+        open={matchSheetOpen}
+        onOpenChange={setMatchSheetOpen}
+        application={app}
+        initialResult={matchResult}
+        onTailor={() => {
+          setMatchSheetOpen(false)
+          goToTailor()
+        }}
+      />
 
       <SelectResumeDialog
         open={resumeDialogOpen}
@@ -471,19 +714,6 @@ export default function ApplicationDetailPage() {
         onOpenChange={setCreateVersionOpen}
         jobApplicationId={app.id}
         groups={versionGroups}
-      />
-
-      <ResumeMatchSheet
-        open={matchSheetOpen}
-        onOpenChange={setMatchSheetOpen}
-        application={app}
-        onTailor={() => {
-          if (!attachedResumeId || !app.resumeVersionId) return
-          setMatchSheetOpen(false)
-          router.push(
-            `/resume/versions/create?resumeId=${attachedResumeId}&fromVersion=${app.resumeVersionId}&jobApplicationId=${app.id}`
-          )
-        }}
       />
 
       <GenerateCoverLetterSheet
