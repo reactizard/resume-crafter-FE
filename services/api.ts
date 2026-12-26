@@ -3,6 +3,10 @@ interface ApiOptions {
   body?: object
 }
 
+// Defaults to this app's own origin, which next.config.ts forwards to the
+// backend. Set NEXT_PUBLIC_API_URL only to call a backend directly.
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "/api/v1"
+
 const LOGIN_ROUTE = "/login"
 let isHandlingUnauthorized = false
 
@@ -14,14 +18,11 @@ const handleUnauthorized = async () => {
   isHandlingUnauthorized = true
 
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL
-    if (apiUrl) {
-      // Use raw fetch to avoid recursive calls to api().
-      await fetch(`${apiUrl}/auth/logout`, {
-        method: "POST",
-        credentials: "include",
-      }).catch(() => undefined)
-    }
+    // Use raw fetch to avoid recursive calls to api().
+    await fetch(`${API_URL}/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => undefined)
   } finally {
     if (window.location.pathname !== LOGIN_ROUTE) {
       window.location.replace(LOGIN_ROUTE)
@@ -33,7 +34,7 @@ const handleUnauthorized = async () => {
 export const api = async <T extends object>(endpoint: string, options: ApiOptions): Promise<T> => {
   const { method, body } = options
 
-  const url = `${process.env.NEXT_PUBLIC_API_URL}/${endpoint}`
+  const url = `${API_URL}/${endpoint}`
   const res = await fetch(url, {
     method,
     headers: {

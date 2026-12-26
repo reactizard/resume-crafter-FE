@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2, Mail } from "lucide-react"
-import { type ComponentProps, type CSSProperties, useState } from "react"
+import { type ComponentProps, useState } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -19,26 +19,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCurrentUser } from "@/components/user-provider"
 import { authService, type User } from "@/services/auth.service"
 
-// Input that resists browser autofill. Two defenses:
-//  - loads read-only (so autofill skips it on page load) and unlocks on focus.
-//  - `masked` renders a "password" field as type="text" masked with CSS, so the
-//    browser never sees a password field to offer saved credentials for. Chrome
-//    ignores autocomplete="off" on real password fields, so this is what
-//    reliably stops the password dropdown on the account page.
-function ManualInput({
-  masked,
-  style,
-  ...props
-}: ComponentProps<typeof Input> & { masked?: boolean }) {
+// Input that resists browser autofill: it loads read-only, so autofill skips it
+// on page load, and unlocks on focus.
+function ManualInput(props: ComponentProps<typeof Input>) {
   const [locked, setLocked] = useState(true)
-  const maskedStyle: CSSProperties | undefined = masked
-    ? ({ ...style, WebkitTextSecurity: "disc" } as CSSProperties)
-    : style
   return (
     <Input
       {...props}
-      type={masked ? "text" : props.type}
-      style={maskedStyle}
       readOnly={locked || props.readOnly}
       onFocus={(e) => {
         setLocked(false)
@@ -58,14 +45,11 @@ export default function AccountPage() {
     <div className="mx-auto flex max-w-xl flex-col gap-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Account settings</h1>
-        <p className="text-muted-foreground text-sm">Manage your profile and how you sign in.</p>
+        <p className="text-muted-foreground text-sm">Manage your profile.</p>
       </div>
 
       {isLoading && !user ? (
-        <div className="space-y-6">
-          <Skeleton className="h-56 rounded-xl" />
-          <Skeleton className="h-56 rounded-xl" />
-        </div>
+        <Skeleton className="h-56 rounded-xl" />
       ) : !user ? (
         <Card>
           <CardContent className="text-muted-foreground py-10 text-center text-sm">
@@ -73,11 +57,8 @@ export default function AccountPage() {
           </CardContent>
         </Card>
       ) : (
-        <>
-          {/* Keyed by id so fields re-seed if the signed-in user ever changes. */}
-          <ProfileCard key={`profile-${user.id}`} user={user} onUpdated={setUser} />
-          <PasswordCard key={`password-${user.id}`} user={user} onUpdated={setUser} />
-        </>
+        // Keyed by id so fields re-seed if the signed-in user ever changes.
+        <ProfileCard key={`profile-${user.id}`} user={user} onUpdated={setUser} />
       )}
     </div>
   )
@@ -136,101 +117,6 @@ function ProfileCard({ user, onUpdated }: { user: User; onUpdated: (user: User) 
         <Button onClick={handleSave} disabled={!canSave}>
           {isSaving && <Loader2 className="animate-spin" />}
           Save changes
-        </Button>
-      </CardFooter>
-    </Card>
-  )
-}
-
-function PasswordCard({ user, onUpdated }: { user: User; onUpdated: (user: User) => void }) {
-  const hasPassword = user.hasPassword ?? true
-  const [currentPassword, setCurrentPassword] = useState("")
-  const [newPassword, setNewPassword] = useState("")
-  const [confirmPassword, setConfirmPassword] = useState("")
-  const [isSaving, setIsSaving] = useState(false)
-
-  const reset = () => {
-    setCurrentPassword("")
-    setNewPassword("")
-    setConfirmPassword("")
-  }
-
-  const canSave =
-    newPassword.length >= 6 &&
-    confirmPassword.length > 0 &&
-    (!hasPassword || currentPassword.length > 0) &&
-    !isSaving
-
-  const handleSave = async () => {
-    if (newPassword !== confirmPassword) {
-      toast.error("New passwords don't match.")
-      return
-    }
-    setIsSaving(true)
-    try {
-      const updated = await authService.changePassword({
-        currentPassword: hasPassword ? currentPassword : undefined,
-        newPassword,
-      })
-      onUpdated(updated)
-      toast.success(hasPassword ? "Password changed" : "Password set")
-      reset()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update password.")
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{hasPassword ? "Change password" : "Set a password"}</CardTitle>
-        <CardDescription>
-          {hasPassword
-            ? "Update the password you use to sign in."
-            : "You signed up with Google. Set a password to also sign in with your email."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {hasPassword && (
-          <div className="space-y-2">
-            <Label htmlFor="current-password">Current password</Label>
-            <ManualInput
-              id="current-password"
-              masked
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              disabled={isSaving}
-            />
-          </div>
-        )}
-        <div className="space-y-2">
-          <Label htmlFor="new-password">New password</Label>
-          <ManualInput
-            id="new-password"
-            masked
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="At least 6 characters"
-            disabled={isSaving}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirm-password">Confirm new password</Label>
-          <ManualInput
-            id="confirm-password"
-            masked
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            disabled={isSaving}
-          />
-        </div>
-      </CardContent>
-      <CardFooter className="justify-end border-t pt-6">
-        <Button onClick={handleSave} disabled={!canSave}>
-          {isSaving && <Loader2 className="animate-spin" />}
-          {hasPassword ? "Change password" : "Set password"}
         </Button>
       </CardFooter>
     </Card>
