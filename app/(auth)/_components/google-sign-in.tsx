@@ -6,14 +6,18 @@ import { toast } from "sonner"
 
 import { authService } from "@/services/auth.service"
 
-// Only render the Google button once a client ID is configured — otherwise the
-// email/password form still works on its own before OAuth is set up.
 const isConfigured = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID)
 
-export function GoogleSignIn({ disabled }: { disabled?: boolean }) {
+export function GoogleSignIn() {
   const router = useRouter()
 
-  if (!isConfigured) return null
+  if (!isConfigured) {
+    return (
+      <p className="text-muted-foreground text-center text-sm">
+        Sign-in isn&apos;t available: NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set.
+      </p>
+    )
+  }
 
   const handleCredential = async (credential?: string) => {
     if (!credential) {
@@ -30,22 +34,13 @@ export function GoogleSignIn({ disabled }: { disabled?: boolean }) {
   }
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <span className="bg-border h-px flex-1" />
-        <span className="text-muted-foreground text-xs">or</span>
-        <span className="bg-border h-px flex-1" />
-      </div>
-      <div className={disabled ? "pointer-events-none opacity-60" : undefined}>
-        <div className="flex justify-center">
-          <GoogleLogin
-            onSuccess={(res) => handleCredential(res.credential)}
-            onError={() => toast.error("Google sign-in failed.")}
-            useOneTap={false}
-            width="352"
-          />
-        </div>
-      </div>
+    <div className="flex justify-center">
+      <GoogleLogin
+        onSuccess={(res) => handleCredential(res.credential)}
+        onError={() => toast.error("Google sign-in failed.")}
+        useOneTap={false}
+        width="320"
+      />
     </div>
   )
 }

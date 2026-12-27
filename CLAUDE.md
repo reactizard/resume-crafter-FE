@@ -24,13 +24,12 @@ There is no test runner configured.
 
 - `app/(app)/` — authenticated app shell. Its [layout.tsx](<app/(app)/layout.tsx>) wraps children with `ThemeProvider` + `SidebarProvider` + `AppSidebar` + `AppNavbar` and constrains content to `max-w-4xl`. Pages here include `dashboard`, `cover-letter`, and `resume/versions[/create]`.
 - `app/(auth)/` — public auth pages (currently just `login`). Uses its own full-screen layout (no sidebar).
-- `app/api/` — Next route handlers. The only one present ([app/api/cover-letter/route.ts](app/api/cover-letter/route.ts)) is **fully commented out**; cover-letter generation is now done by the external backend via `POST cover-letters`. Don't reintroduce that route handler unless asked.
 
 ### API layer (`services/`)
 
 All HTTP traffic goes through the single fetch wrapper [services/api.ts](services/api.ts). Two behaviors there are load-bearing:
 
-1. Every request is sent with `credentials: "include"` against `${NEXT_PUBLIC_API_URL}/<endpoint>` — auth is **cookie-based**, not bearer-token. Don't add `Authorization` headers.
+1. Every request is sent with `credentials: "include"` against `/api/v1/<endpoint>` (see Environment) — auth is **cookie-based**, not bearer-token. Don't add `Authorization` headers.
 2. On `401`/`403` for non-`auth/*` endpoints, `handleUnauthorized()` calls `auth/logout` (raw `fetch`, to avoid recursion) and `window.location.replace("/login")`. A module-level `isHandlingUnauthorized` flag prevents loops. New endpoints get this behavior for free; don't reimplement auth handling per-call.
 
 Service modules ([services/auth.service.ts](services/auth.service.ts)) wrap `api()` and export typed functions. Follow this pattern for new domains rather than calling `fetch` directly from components.
@@ -57,4 +56,6 @@ PDF download uses `@react-pdf/renderer`'s `pdf(<Doc/>).toBlob()` flow with [app/
 
 ## Environment
 
-- `NEXT_PUBLIC_API_URL` — backend base URL (e.g. `http://localhost:5001/api/v1`). Required; `services/api.ts` interpolates it directly.
+- `NEXT_PUBLIC_GOOGLE_CLIENT_ID` — required; Google is the only way to sign in.
+- `BACKEND_URL` — backend origin with no path (e.g. `https://my-api.onrender.com`). `next.config.ts` forwards `/api/v1/*` there so the login cookie is first-party. Required on Vercel.
+- `NEXT_PUBLIC_API_URL` — optional; overrides the default `/api/v1` base to call a backend directly (e.g. `http://localhost:5001/api/v1`). Leave unset in production.

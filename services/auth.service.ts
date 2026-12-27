@@ -1,33 +1,14 @@
 import { api } from "./api"
 
-export interface LoginCredentials {
-  email: string
-  password: string
-}
-
-export interface RegisterCredentials {
-  name: string
-  email: string
-  password: string
-}
-
 export interface User {
   id: string
   name: string
   email: string
   role: string
-  // Whether the account has a password set. Google-only accounts don't, so the
-  // account page shows "Set a password" instead of "Change password".
-  hasPassword?: boolean
 }
 
 export interface UpdateProfilePayload {
   name: string
-}
-
-export interface ChangePasswordPayload {
-  currentPassword?: string
-  newPassword: string
 }
 
 // Backend wraps auth payloads as { status, data: { user, token } }. Auth is
@@ -44,25 +25,9 @@ interface MeEnvelope {
 }
 
 export const authService = {
-  login: async (credentials: LoginCredentials): Promise<User> => {
-    const response = await api<AuthEnvelope>("auth/login", {
-      method: "POST",
-      body: credentials,
-    })
-    return response.data.user
-  },
-
-  register: async (credentials: RegisterCredentials): Promise<User> => {
-    const response = await api<AuthEnvelope>("auth/register", {
-      method: "POST",
-      body: credentials,
-    })
-    return response.data.user
-  },
-
   // `credential` is the Google ID token from the "Sign in with Google" button.
-  // The backend verifies it and sets the same httpOnly `jwt` cookie as
-  // email/password login, so nothing else in the client changes.
+  // The backend verifies it, creates the account on first use, and sets the
+  // httpOnly `jwt` cookie.
   loginWithGoogle: async (credential: string): Promise<User> => {
     const response = await api<AuthEnvelope>("auth/google", {
       method: "POST",
@@ -78,14 +43,6 @@ export const authService = {
 
   updateProfile: async (payload: UpdateProfilePayload): Promise<User> => {
     const response = await api<MeEnvelope>("auth/me", {
-      method: "PATCH",
-      body: payload,
-    })
-    return response.data.user
-  },
-
-  changePassword: async (payload: ChangePasswordPayload): Promise<User> => {
-    const response = await api<MeEnvelope>("auth/me/password", {
       method: "PATCH",
       body: payload,
     })

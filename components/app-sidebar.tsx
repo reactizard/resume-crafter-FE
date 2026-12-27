@@ -50,10 +50,7 @@ const items = [
     title: "Resume Crafter",
     url: "/resume-crafter",
     icon: FileTerminal,
-    children: [
-      { title: "Resume Versions", url: "/resume/versions", icon: GitCompareArrows },
-      // { title: "Resume Review", url: "/resume/review", icon: Eye },
-    ],
+    children: [{ title: "Resume Versions", url: "/resume/versions", icon: GitCompareArrows }],
   },
   {
     title: "Application Tracker",
