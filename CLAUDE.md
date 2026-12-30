@@ -23,6 +23,7 @@ There is no test runner configured.
 ### Route groups
 
 - `app/(app)/` — authenticated app shell. Its [layout.tsx](<app/(app)/layout.tsx>) wraps children with `ThemeProvider` + `SidebarProvider` + `AppSidebar` + `AppNavbar` and constrains content to `max-w-4xl`. Pages here include `dashboard`, `cover-letter`, and `resume/versions[/create]`.
+- `app/(marketing)/` — the public landing page at `/`. It is static; [proxy.ts](proxy.ts) sends visitors who have the login cookie to `/dashboard`. Its hero reuses the editor's `SuggestionGroup` with sample data.
 - `app/(auth)/` — public auth pages (currently just `login`). Uses its own full-screen layout (no sidebar).
 
 ### API layer (`services/`)
@@ -59,4 +60,6 @@ PDF download uses `@react-pdf/renderer`'s `pdf(<Doc/>).toBlob()` flow with [app/
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` — required; Google is the only way to sign in.
 - `BACKEND_URL` — backend origin with no path (e.g. `https://my-api.onrender.com`). `next.config.ts` forwards `/api/v1/*` there so the login cookie is first-party. Required on Vercel.
 - `NEXT_PUBLIC_CONTACT_EMAIL` — shown publicly on `/privacy`. Required on Vercel.
+- `NEXT_PUBLIC_CHROME_STORE_URL` — optional; the extension's store listing. Until it is set, the landing page says "coming soon".
+- `NEXT_PUBLIC_SITE_URL` — optional; overrides the public address used in link previews and the sitemap. On Vercel it defaults to the production domain.
 - `NEXT_PUBLIC_API_URL` — optional; overrides the default `/api/v1` base to call a backend directly (e.g. `http://localhost:5001/api/v1`). Leave unset in production.
