@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
 import { GoogleSignIn } from "../_components/google-sign-in"
 
 export default function LoginPage() {
@@ -11,8 +12,15 @@ export default function LoginPage() {
             Sign in with Google. New here? Your account is created the first time.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-6">
           <GoogleSignIn />
+          <p className="text-muted-foreground text-center text-xs">
+            By signing in, you agree to our{" "}
+            <Link href="/privacy" className="underline underline-offset-4">
+              privacy policy
+            </Link>
+            .
+          </p>
         </CardContent>
       </Card>
     </div>
