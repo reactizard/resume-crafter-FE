@@ -58,4 +58,5 @@ PDF download uses `@react-pdf/renderer`'s `pdf(<Doc/>).toBlob()` flow with [app/
 
 - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` — required; Google is the only way to sign in.
 - `BACKEND_URL` — backend origin with no path (e.g. `https://my-api.onrender.com`). `next.config.ts` forwards `/api/v1/*` there so the login cookie is first-party. Required on Vercel.
+- `NEXT_PUBLIC_CONTACT_EMAIL` — shown publicly on `/privacy`. Required on Vercel.
 - `NEXT_PUBLIC_API_URL` — optional; overrides the default `/api/v1` base to call a backend directly (e.g. `http://localhost:5001/api/v1`). Leave unset in production.

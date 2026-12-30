@@ -7,6 +7,12 @@ if (process.env.VERCEL && !backendUrl) {
   throw new Error("Set BACKEND_URL in the Vercel project: without it, every API call would 404.")
 }
 
+if (process.env.VERCEL && !process.env.NEXT_PUBLIC_CONTACT_EMAIL) {
+  throw new Error(
+    "Set NEXT_PUBLIC_CONTACT_EMAIL in the Vercel project: the privacy policy shows it."
+  )
+}
+
 const nextConfig: NextConfig = {
   // Serve the API from this app's own origin, so the login cookie is
   // first-party and browsers that block third-party cookies still work.

@@ -10,6 +10,12 @@ export default function Home() {
         <Button asChild>
           <Link href="/login">Sign in</Link>
         </Button>
+        <Link
+          href="/privacy"
+          className="text-muted-foreground text-sm underline-offset-4 hover:underline"
+        >
+          Privacy policy
+        </Link>
       </main>
     </div>
   )
