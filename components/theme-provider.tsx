@@ -1,8 +1,15 @@
 "use client"
 
 import { ThemeProvider as NextThemesProvider, type ThemeProviderProps } from "next-themes"
+import { usePathname } from "next/navigation"
+
+// Public pages are always dark. Forcing the theme leaves the saved choice alone,
+// so the app still opens in whatever theme the user picked.
+const DARK_ONLY_PATHS = ["/", "/login", "/privacy"]
 
 export function ThemeProvider({ children, value, ...props }: ThemeProviderProps) {
+  const pathname = usePathname()
+  const forcedTheme = DARK_ONLY_PATHS.includes(pathname) ? "dark" : undefined
   const realValue: typeof value = { ...value, glass: "glass" }
   return (
     <>
@@ -20,7 +27,7 @@ export function ThemeProvider({ children, value, ...props }: ThemeProviderProps)
           z-index: -1;
         }
       `}</style>
-      <NextThemesProvider {...props} value={realValue}>
+      <NextThemesProvider {...props} value={realValue} forcedTheme={forcedTheme}>
         {children}
       </NextThemesProvider>
     </>

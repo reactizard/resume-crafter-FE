@@ -16,7 +16,7 @@ There is no test runner configured.
 - **Next.js 16 App Router** with **React 19**, **TypeScript strict**, **Tailwind v4** (CSS-vars based, see [app/globals.css](app/globals.css)).
 - **shadcn/ui** in `new-york` style with Lucide icons; the `@magicui` registry is also configured ([components.json](components.json)). Aliases: `@/components`, `@/components/ui`, `@/lib`, `@/lib/utils`, `@/hooks`. The `@/*` path alias is rooted at the project root, so e.g. `@/services/api` resolves to [services/api.ts](services/api.ts).
 - **Prettier** ([.prettierrc](.prettierrc)): no semicolons, double quotes, trailing `es5`, 100-col print width, 2-space indent, with `prettier-plugin-tailwindcss`. Match this when editing — ESLint runs Prettier as a rule.
-- **Themes**: `next-themes` is configured with four themes — `light`, `dark`, `dracula`, `glass` — wired in [app/(app)/layout.tsx](<app/(app)/layout.tsx>). New theme tokens must exist in `globals.css`.
+- **Themes**: `next-themes` is configured with four themes — `light`, `dark`, `dracula`, `glass` — wired in [app/(app)/layout.tsx](<app/(app)/layout.tsx>). New theme tokens must exist in `globals.css`. The public pages (`/`, `/login`, `/privacy`) are always dark: see `DARK_ONLY_PATHS` in [components/theme-provider.tsx](components/theme-provider.tsx).
 
 ## Architecture
 

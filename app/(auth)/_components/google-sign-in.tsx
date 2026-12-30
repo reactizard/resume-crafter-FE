@@ -34,7 +34,9 @@ export function GoogleSignIn() {
   }
 
   return (
-    <div className="flex justify-center">
+    // Google's button is a light-scheme iframe. Without this, browsers paint an
+    // opaque white box behind it on a dark page.
+    <div className="flex justify-center [color-scheme:light]">
       <GoogleLogin
         onSuccess={(res) => handleCredential(res.credential)}
         onError={() => toast.error("Google sign-in failed.")}

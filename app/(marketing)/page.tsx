@@ -7,13 +7,10 @@ import { Button } from "@/components/ui/button"
 import { CHROME_STORE_URL, CONTACT_EMAIL } from "@/lib/site"
 import { Screenshot } from "./_components/screenshot"
 import { TailorDemo } from "./_components/tailor-demo"
-import applicationDark from "./_images/application-dark.webp"
-import applicationLight from "./_images/application-light.webp"
+import applicationImage from "./_images/application.webp"
 import extensionPanel from "./_images/extension.webp"
-import interviewDark from "./_images/interview-dark.webp"
-import interviewLight from "./_images/interview-light.webp"
-import trackerDark from "./_images/tracker-dark.webp"
-import trackerLight from "./_images/tracker-light.webp"
+import interviewImage from "./_images/interview.webp"
+import trackerImage from "./_images/tracker.webp"
 
 const TITLE = "Resume Crafter: tailor your resume to every job"
 const DESCRIPTION =
@@ -127,15 +124,16 @@ export default function LandingPage() {
                 title="Save the job"
                 image={
                   <Screenshot
-                    light={extensionPanel}
+                    src={extensionPanel}
                     className="max-sm:aspect-square max-sm:object-cover max-sm:object-right"
                     alt="The Chrome extension open beside a job post, with the title, company, location and description filled in"
                   />
                 }
               >
                 <p>
-                  The Chrome extension reads the job post and fills in the title, company, location
-                  and description. Check them, then save. You can also add a job by hand.
+                  On LinkedIn, Indeed and Glassdoor, the Chrome extension fills in the title,
+                  company, location and description for you. Check them, then save. On other sites,
+                  or without the extension, you can add what&apos;s missing by hand.
                 </p>
                 {CHROME_STORE_URL ? (
                   <Button asChild variant="outline">
@@ -151,8 +149,7 @@ export default function LandingPage() {
                 title="Tailor your resume and cover letter"
                 image={
                   <Screenshot
-                    light={applicationLight}
-                    dark={applicationDark}
+                    src={applicationImage}
                     alt="A saved job with its tailored resume, cover letter and a resume match score listing missing keywords"
                   />
                 }
@@ -167,8 +164,7 @@ export default function LandingPage() {
                 title="Prepare for the interview"
                 image={
                   <Screenshot
-                    light={interviewLight}
-                    dark={interviewDark}
+                    src={interviewImage}
                     alt="Interview questions based on the resume, each with topics to cover and why it may be asked"
                   />
                 }
@@ -193,8 +189,7 @@ export default function LandingPage() {
             </p>
           </div>
           <Screenshot
-            light={trackerLight}
-            dark={trackerDark}
+            src={trackerImage}
             alt="The application tracker, listing five jobs with their status, location, source and resume version"
           />
           <p className="text-muted-foreground mt-3 text-sm">Screenshots show sample data.</p>
